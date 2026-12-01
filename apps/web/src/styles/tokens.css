@@ -1,0 +1,49 @@
+/* Kyoto Matcha & Paper Studio — Design Tokens */
+:root {
+  /* Paper & Ink Surfaces */
+  --paper-canvas: #faf7f2;
+  --paper-card: #fffdf9;
+  --paper-elevated: #f3ede2;
+  --paper-border: #e5dccd;
+  --paper-border-strong: #d2c4ae;
+
+  --ink-primary: #2b2623;
+  --ink-secondary: #5c534c;
+  --ink-muted: #84786e;
+
+  /* Functional Watercolor Washes */
+  --wash-matcha-bg: #e2eee1;
+  --wash-matcha-border: #b6d2b4;
+  --wash-matcha-ink: #2f5a3b;
+
+  --wash-peach-bg: #f9e6da;
+  --wash-peach-border: #e6bea6;
+  --wash-peach-ink: #9c4a2d;
+
+  --wash-lavender-bg: #ebe6f4;
+  --wash-lavender-border: #cabee0;
+  --wash-lavender-ink: #524373;
+
+  --wash-espresso-bg: #efe5d8;
+  --wash-espresso-border: #d5bfa5;
+  --wash-espresso-ink: #6a4228;
+
+  --wash-rose-bg: #f8dfe2;
+  --wash-rose-border: #e3b2b8;
+  --wash-rose-ink: #973543;
+
+  /* Typography */
+  --font-display: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing & Ergonomics */
+  --tap-min: 48px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  /* Soft Watercolor Shadows */
+  --shadow-paper: 0 2px 10px rgba(43, 38, 35, 0.05), 0 1px 2px rgba(43, 38, 35, 0.04);
+  --shadow-lifted: 0 10px 28px rgba(43, 38, 35, 0.08), 0 2px 6px rgba(43, 38, 35, 0.04);
+}
