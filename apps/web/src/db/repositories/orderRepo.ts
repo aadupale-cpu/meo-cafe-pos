@@ -36,6 +36,7 @@ export interface CreateOrderInput {
   discount_vnd?: number;
   discount_type?: 'none' | 'fixed' | 'percent';
   discount_reason?: string | null;
+  discount_approved_by?: string | null;
 }
 
 export interface CreatedOrderBundle {
@@ -119,7 +120,7 @@ export async function createOrderWithLines(
 
   await db.transaction(
     'rw',
-    [db.orders, db.order_lines, db.order_line_modifiers, db.sync_outbox],
+    [db.orders, db.order_lines, db.order_line_modifiers, db.audit_logs, db.sync_outbox],
     async () => {
       await db.orders.add(order);
       await enqueueOutbox(db, 'order', order.id, 'insert', order);
@@ -132,6 +133,27 @@ export async function createOrderWithLines(
       for (const mod of modifiers) {
         await db.order_line_modifiers.add(mod);
         await enqueueOutbox(db, 'order_line_modifier', mod.id, 'insert', mod);
+      }
+
+      if (discountVnd > 0 && input.discount_approved_by) {
+        const audit = AuditLogSchema.parse({
+          id: generateUlid(),
+          store_id: order.store_id,
+          user_id: input.discount_approved_by,
+          action: 'order.discount',
+          entity: 'order',
+          entity_id: order.id,
+          before_json: JSON.stringify({ subtotal_vnd: subtotal, discount_vnd: 0, total_vnd: subtotal }),
+          after_json: JSON.stringify({
+            subtotal_vnd: subtotal,
+            discount_vnd: discountVnd,
+            total_vnd: order.total_vnd,
+          }),
+          reason: input.discount_reason ?? 'Manager discount',
+          created_at: now,
+        });
+        await db.audit_logs.add(audit);
+        await enqueueOutbox(db, 'audit_log', audit.id, 'insert', audit);
       }
     },
   );
@@ -248,3 +270,57 @@ export async function recordCashPayment(
     return { order: updatedOrder, payment };
   });
 }
+
+export interface OrderWithDetails {
+  order: Order;
+  lines: Array<OrderLine & { modifiers: OrderLineModifier[] }>;
+  payments: Payment[];
+}
+
+export async function listRecentOrdersWithDetails(
+  db: MeoCafeDatabase,
+  storeId: string,
+  limit = 40,
+): Promise<OrderWithDetails[]> {
+  const [orders, allLines, allMods, allPayments] = await Promise.all([
+    db.orders.where('store_id').equals(storeId).toArray(),
+    db.order_lines.toArray(),
+    db.order_line_modifiers.toArray(),
+    db.payments.toArray(),
+  ]);
+
+  const sorted = orders
+    .sort((a, b) => b.opened_at.localeCompare(a.opened_at))
+    .slice(0, limit);
+  const orderIds = new Set(sorted.map((o) => o.id));
+
+  const modsByLine = new Map<string, OrderLineModifier[]>();
+  for (const mod of allMods) {
+    const arr = modsByLine.get(mod.order_line_id) ?? [];
+    arr.push(mod);
+    modsByLine.set(mod.order_line_id, arr);
+  }
+
+  const linesByOrder = new Map<string, Array<OrderLine & { modifiers: OrderLineModifier[] }>>();
+  for (const line of allLines) {
+    if (!orderIds.has(line.order_id)) continue;
+    const arr = linesByOrder.get(line.order_id) ?? [];
+    arr.push({ ...line, modifiers: modsByLine.get(line.id) ?? [] });
+    linesByOrder.set(line.order_id, arr);
+  }
+
+  const paymentsByOrder = new Map<string, Payment[]>();
+  for (const payment of allPayments) {
+    if (!orderIds.has(payment.order_id)) continue;
+    const arr = paymentsByOrder.get(payment.order_id) ?? [];
+    arr.push(payment);
+    paymentsByOrder.set(payment.order_id, arr);
+  }
+
+  return sorted.map((order) => ({
+    order,
+    lines: linesByOrder.get(order.id) ?? [],
+    payments: paymentsByOrder.get(order.id) ?? [],
+  }));
+}
+

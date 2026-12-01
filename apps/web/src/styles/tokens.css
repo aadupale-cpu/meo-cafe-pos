@@ -32,9 +32,9 @@
   --wash-rose-border: #e3b2b8;
   --wash-rose-ink: #973543;
 
-  /* Typography */
-  --font-display: 'Lora', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Typography — Century Gothic variations + Verdana */
+  --font-display: 'Century Gothic', 'Questrial', 'Mulish', 'Avant Garde', sans-serif;
+  --font-sans: 'Verdana', 'Geneva', 'DejaVu Sans', sans-serif;
 
   /* Spacing & Ergonomics */
   --tap-min: 48px;

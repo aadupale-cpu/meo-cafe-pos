@@ -13,7 +13,7 @@ Generic, white-label, offline-first **Cat Cafe POS + Cat Companion PWA** designe
   - **Dusty Lavender** (`#EAE5F4` / `#5F5080`): Resting, Paused, Companion Sessions, Gacha.
   - **Caramel Espresso** (`#EFE5D8` / `#7A4E32`): Coffee / Active selections.
   - **Rose Clay** (`#F8DCE0` / `#A63D4B`): Void, Urgent Alert, Off Floor.
-- **Typography**: `Lora` (warm editorial serif for headings & cat names) + `Be Vietnam Pro` (Vietnamese-native humanist sans for POS clarity) + `tabular-nums` for VND currency and live session timers.
+- **Typography**: `Century Gothic` variations (`Century Gothic`, `Questrial`, `Mulish`) for headings, cat names & brand display + `Verdana` (`Verdana`, `Geneva`) for ultra-legible POS controls & body copy, with `tabular-nums` for VND currency and timers.
 - **Art**: Bespoke Kyoto watercolor cat illustrations (`/art/*.jpg`) blended seamlessly onto paper with `mix-blend-mode: multiply`, plus local photo upload & auto-compression (max 800 px long edge) for real cafe customization.
 - **Ergonomics**: Minimum `48px` tap targets, mobile-first portrait flow for roving floor staff, responsive split-screen landscape layout for counter tablets.
 

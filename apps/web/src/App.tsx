@@ -1,29 +1,149 @@
-import { useEffect, useState } from 'react';
-import { Sparkles, Wifi, WifiOff, Database, ShieldCheck } from 'lucide-react';
-import type { Cat, Store } from '@meo/shared';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardList,
+  Coffee,
+  Grid2X2,
+  LogOut,
+  Sliders,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import {
+  DEFAULT_SECURITY_SETTINGS,
+  type DiningTable,
+  type MenuCategory,
+  type MenuItem,
+  type MenuItemModifierGroup,
+  type Modifier,
+  type ModifierGroup,
+  type SecuritySettings,
+  type Shift,
+  type Store,
+  type User,
+} from '@meo/shared';
+import { CustomizeScreen } from './components/CustomizeScreen.tsx';
+import { PinSignInScreen } from './components/PinSignInScreen.tsx';
+import { SellScreen } from './components/SellScreen.tsx';
+import { ShiftsOrdersScreen } from './components/ShiftsOrdersScreen.tsx';
+import { TablesScreen } from './components/TablesScreen.tsx';
 import { db } from './db/database.ts';
-import { getPendingOutboxCount } from './db/repositories/outbox.ts';
-import { seedDatabaseIfEmpty, type SeedResult } from './db/seed.ts';
+import { getSecuritySettings } from './db/repositories/authRepo.ts';
+import {
+  listRecentOrdersWithDetails,
+  type OrderWithDetails,
+} from './db/repositories/orderRepo.ts';
+import { getOpenShift, listRecentShifts } from './db/repositories/shiftRepo.ts';
+import { seedDatabaseIfEmpty } from './db/seed.ts';
 import { useI18n } from './i18n/I18nContext.tsx';
 
-interface ShellState {
+type NavTab = 'sell' | 'tables' | 'shifts' | 'customize';
+
+interface LoadedData {
   ready: boolean;
   store: Store | null;
-  seed: SeedResult | null;
-  cats: Cat[];
-  pendingSync: number;
+  users: User[];
+  tables: DiningTable[];
+  categories: MenuCategory[];
+  items: MenuItem[];
+  allItems: MenuItem[];
+  modifierGroups: ModifierGroup[];
+  modifiers: Modifier[];
+  itemModifierLinks: MenuItemModifierGroup[];
+  activeShift: Shift | null;
+  recentShifts: Shift[];
+  recentOrders: OrderWithDetails[];
+  security: SecuritySettings;
 }
 
 export function App() {
   const { locale, setLocale, t } = useI18n();
   const [online, setOnline] = useState<boolean>(() => globalThis.navigator?.onLine ?? true);
-  const [state, setState] = useState<ShellState>({
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [idleSignedOut, setIdleSignedOut] = useState(false);
+  const [activeTab, setActiveTab] = useState<NavTab>('sell');
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [data, setData] = useState<LoadedData>({
     ready: false,
     store: null,
-    seed: null,
-    cats: [],
-    pendingSync: 0,
+    users: [],
+    tables: [],
+    categories: [],
+    items: [],
+    allItems: [],
+    modifierGroups: [],
+    modifiers: [],
+    itemModifierLinks: [],
+    activeShift: null,
+    recentShifts: [],
+    recentOrders: [],
+    security: DEFAULT_SECURITY_SETTINGS,
   });
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3400);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const reloadLocalData = useCallback(async () => {
+    await seedDatabaseIfEmpty(db);
+    const store = await db.stores.toCollection().first();
+    if (!store) return;
+
+    const [
+      users,
+      tables,
+      categories,
+      allItems,
+      modifierGroups,
+      modifiers,
+      itemModifierLinks,
+      activeShift,
+      recentShifts,
+      recentOrders,
+      security,
+    ] = await Promise.all([
+      db.users.where('store_id').equals(store.id).toArray(),
+      db.dining_tables.where('store_id').equals(store.id).toArray(),
+      db.menu_categories.where('store_id').equals(store.id).sortBy('sort_order'),
+      db.menu_items.where('store_id').equals(store.id).sortBy('sort_order'),
+      db.modifier_groups.where('store_id').equals(store.id).toArray(),
+      db.modifiers.toArray(),
+      db.menu_item_modifier_groups.toArray(),
+      getOpenShift(db, store.id),
+      listRecentShifts(db, store.id),
+      listRecentOrdersWithDetails(db, store.id),
+      getSecuritySettings(db, store.id),
+    ]);
+
+    setData({
+      ready: true,
+      store,
+      users,
+      tables: tables.filter((tb) => tb.active),
+      categories: categories.filter((c) => c.active),
+      items: allItems.filter((i) => i.active),
+      allItems,
+      modifierGroups,
+      modifiers,
+      itemModifierLinks,
+      activeShift,
+      recentShifts,
+      recentOrders,
+      security,
+    });
+  }, []);
+
+  useEffect(() => {
+    void reloadLocalData();
+  }, [reloadLocalData]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -36,200 +156,244 @@ export function App() {
     };
   }, []);
 
+  // Configurable idle auto sign-out
   useEffect(() => {
-    let active = true;
-    (async () => {
-      const seed = await seedDatabaseIfEmpty(db);
-      const [store, cats, pendingSync] = await Promise.all([
-        db.stores.toCollection().first(),
-        db.cats.toArray(),
-        getPendingOutboxCount(db),
-      ]);
-      if (active) {
-        setState({
-          ready: true,
-          store: store ?? null,
-          seed,
-          cats,
-          pendingSync,
-        });
-      }
-    })();
-    return () => {
-      active = false;
+    if (!currentUser) return;
+    const idleMs = Math.max(1, data.security.idle_signout_min) * 60_000;
+    let timeoutId = window.setTimeout(() => {
+      setCurrentUser(null);
+      setIdleSignedOut(true);
+    }, idleMs);
+
+    const resetTimer = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => {
+        setCurrentUser(null);
+        setIdleSignedOut(true);
+      }, idleMs);
     };
-  }, []);
 
-  const statusWashClass = (status: Cat['status']) => {
-    if (status === 'on_floor') return 'wash-matcha';
-    if (status === 'resting') return 'wash-lavender';
-    return 'wash-rose';
-  };
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart'];
+    for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
+    return () => {
+      window.clearTimeout(timeoutId);
+      for (const ev of events) window.removeEventListener(ev, resetTimer);
+    };
+  }, [currentUser, data.security.idle_signout_min]);
 
-  const tierWashClass = (tier: Cat['tier']) => {
-    if (tier === 'vip') return 'wash-peach';
-    if (tier === 'kitten') return 'wash-espresso';
-    return 'wash-matcha';
-  };
+  if (!data.ready || !data.store) {
+    return (
+      <main className="pin-screen">
+        <div className="paper-card pin-card">
+          <div className="pin-mascot">
+            <img src="/art/mascot-coffee-cat.jpg" alt="Loading" className="watercolor-art" />
+          </div>
+          <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>{t.app.loading}</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <PinSignInScreen
+        store={data.store}
+        users={data.users}
+        idleNotice={idleSignedOut}
+        onSignedIn={(signedInUser) => {
+          setIdleSignedOut(false);
+          setCurrentUser(signedInUser);
+          setActiveTab('sell');
+        }}
+      />
+    );
+  }
+
+  const canViewCustomize = currentUser.role === 'owner' || currentUser.role === 'manager';
+  const openOrders = data.recentOrders.filter((o) => o.order.status === 'open');
 
   return (
-    <main className="shell-container">
-      {/* Top Status & Language Bar */}
-      <header className="shell-topbar">
-        <div className="shell-badges">
-          <span className="wash-pill wash-matcha">
-            <ShieldCheck size={15} />
-            {t.app.phaseBadge}
-          </span>
-          {state.store?.is_demo && (
-            <span className="wash-pill wash-peach">{t.app.demoBadge}</span>
-          )}
-          <span className={`wash-pill ${online ? 'wash-espresso' : 'wash-lavender'}`}>
-            {online ? <Wifi size={15} /> : <WifiOff size={15} />}
-            {online ? t.app.onlineMode : t.app.offlineMode}
-          </span>
+    <div className="pos-layout">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="toast-banner" role="status">
+          <CheckCircle2 size={18} />
+          <span>{toast}</span>
         </div>
+      )}
 
-        <div className="lang-switch" role="group" aria-label="Language">
-          <button
-            type="button"
-            aria-pressed={locale === 'vi'}
-            onClick={() => setLocale('vi')}
-          >
-            {t.lang.vi}
-          </button>
-          <button
-            type="button"
-            aria-pressed={locale === 'en'}
-            onClick={() => setLocale('en')}
-          >
-            {t.lang.en}
-          </button>
-        </div>
-      </header>
-
-      {/* Hero Watercolor Card */}
-      <section className="paper-card hero-card">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <span className="wash-pill wash-matcha" style={{ alignSelf: 'flex-start' }}>
-            <Database size={14} />
-            {state.ready ? t.app.localDbReady : t.app.loading}
-          </span>
-          <h1 style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', lineHeight: 1.2 }}>
-            {state.store?.name ?? 'Mèo Mây Café'}
-          </h1>
-          <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '1rem' }}>
-            {state.store
-              ? locale === 'vi'
-                ? state.store.tagline_vi
-                : state.store.tagline_en
-              : t.shell.heroTitle}
-          </p>
-          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-            {t.shell.heroSubtitle}
-          </p>
-        </div>
-
-        <div className="hero-mascot-wrap">
+      {/* Role-Aware Responsive Navigation (Bottom bar on phone, left rail on tablet/desktop) */}
+      <nav className="pos-nav" aria-label="Main navigation">
+        <div className="pos-nav-brand">
           <img
-            src="/art/mascot-coffee-cat.jpg"
-            alt={state.store?.name ?? 'Mèo Mây Café'}
+            src={data.store.logo_uri ?? '/art/mascot-coffee-cat.jpg'}
+            alt={data.store.name}
             className="watercolor-art"
+            style={{ width: '40px', height: '40px', borderRadius: '50%' }}
           />
+          <div style={{ minWidth: 0 }}>
+            <div className="font-display" style={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.2 }}>
+              {data.store.name}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+              {currentUser.display_name}
+            </div>
+          </div>
         </div>
-      </section>
 
-      {/* Local IndexedDB Seed Summary */}
-      {state.seed && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h2 style={{ fontSize: '1.15rem', color: 'var(--ink-secondary)' }}>
-            {t.shell.statsHeading}
-          </h2>
-          <div className="stats-grid">
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.seed.counts.categories}</span>
-              <span className="stat-label">{t.shell.categories}</span>
-            </div>
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.seed.counts.items}</span>
-              <span className="stat-label">{t.shell.menuItems}</span>
-            </div>
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.seed.counts.tables}</span>
-              <span className="stat-label">{t.shell.tables}</span>
-            </div>
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.seed.counts.cats}</span>
-              <span className="stat-label">{t.shell.cats}</span>
-            </div>
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.seed.counts.users}</span>
-              <span className="stat-label">{t.shell.staff}</span>
-            </div>
-            <div className="paper-card stat-tile">
-              <span className="stat-value tabular-nums">{state.pendingSync}</span>
-              <span className="stat-label">{t.shell.pendingSync}</span>
-            </div>
+        <button
+          type="button"
+          className="pos-nav-btn"
+          aria-current={activeTab === 'sell' ? 'page' : undefined}
+          onClick={() => setActiveTab('sell')}
+        >
+          <Coffee size={20} />
+          <span>{t.nav.sell}</span>
+        </button>
+
+        <button
+          type="button"
+          className="pos-nav-btn"
+          aria-current={activeTab === 'tables' ? 'page' : undefined}
+          onClick={() => setActiveTab('tables')}
+        >
+          <Grid2X2 size={20} />
+          <span>
+            {t.nav.tables}
+            {openOrders.length > 0 ? ` (${openOrders.length})` : ''}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="pos-nav-btn"
+          aria-current={activeTab === 'shifts' ? 'page' : undefined}
+          onClick={() => setActiveTab('shifts')}
+        >
+          <ClipboardList size={20} />
+          <span>{t.nav.shifts}</span>
+        </button>
+
+        {canViewCustomize && (
+          <button
+            type="button"
+            className="pos-nav-btn"
+            aria-current={activeTab === 'customize' ? 'page' : undefined}
+            onClick={() => setActiveTab('customize')}
+          >
+            <Sliders size={20} />
+            <span>{t.nav.customize}</span>
+          </button>
+        )}
+      </nav>
+
+      {/* Main Content Workspace */}
+      <div className="pos-main">
+        <header className="pos-header">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <strong className="font-display" style={{ fontSize: '1.05rem' }}>
+              {data.store.name}
+            </strong>
+            <span className={`wash-pill ${data.activeShift ? 'wash-matcha' : 'wash-peach'}`}>
+              {data.activeShift ? t.app.shiftOpenBadge : t.app.noShiftBadge}
+            </span>
+            <span className={`wash-pill ${online ? 'wash-espresso' : 'wash-lavender'}`}>
+              {online ? <Wifi size={13} /> : <WifiOff size={13} />}
+              {online ? t.app.onlineMode : t.app.offlineMode}
+            </span>
           </div>
-        </section>
-      )}
 
-      {/* Watercolor Cat Roster Preview */}
-      {state.cats.length > 0 && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h2 style={{ fontSize: '1.15rem', color: 'var(--ink-secondary)' }}>
-            {t.shell.catsPreviewHeading}
-          </h2>
-          <div className="cats-grid">
-            {state.cats.map((cat) => (
-              <article key={cat.id} className="paper-card cat-preview-card">
-                <div className="cat-avatar-frame">
-                  <img
-                    src={cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
-                    alt={cat.name}
-                    className="watercolor-art"
-                  />
-                </div>
-                <strong className="font-display" style={{ fontSize: '1.05rem' }}>
-                  {cat.name}
-                </strong>
-                <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                  {cat.breed}
-                </span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
-                  <span className={`wash-pill ${tierWashClass(cat.tier)}`}>
-                    {t.catTier[cat.tier]}
-                  </span>
-                  <span className={`wash-pill ${statusWashClass(cat.status)}`}>
-                    {t.catStatus[cat.status]}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Mystery Cat Gacha Teaser + Roadmap */}
-      <section className="paper-card gacha-banner">
-        <img
-          src="/art/gacha-capsule-cat.jpg"
-          alt={t.shell.gachaTeaserTitle}
-          className="watercolor-art"
-        />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sparkles size={18} color="var(--wash-lavender-ink)" />
-            <h3 style={{ fontSize: '1.1rem' }}>{t.shell.gachaTeaserTitle}</h3>
+            <div className="lang-switch" role="group" aria-label="Language">
+              <button type="button" aria-pressed={locale === 'vi'} onClick={() => setLocale('vi')}>
+                {t.lang.vi}
+              </button>
+              <button type="button" aria-pressed={locale === 'en'} onClick={() => setLocale('en')}>
+                {t.lang.en}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="tap-btn"
+              style={{ minHeight: '42px', padding: '6px 12px', fontSize: '0.8rem' }}
+              onClick={() => setCurrentUser(null)}
+            >
+              <LogOut size={16} />
+              <span>{t.app.signOut}</span>
+            </button>
           </div>
-          <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.92rem' }}>
-            {t.shell.gachaTeaserBody}
-          </p>
-          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.84rem' }}>
-            {t.shell.nextPhaseNote}
-          </p>
-        </div>
-      </section>
-    </main>
+        </header>
+
+        <main className="pos-content">
+          {activeTab === 'sell' && (
+            <SellScreen
+              store={data.store}
+              user={currentUser}
+              activeShift={data.activeShift}
+              categories={data.categories}
+              items={data.items}
+              modifierGroups={data.modifierGroups}
+              modifiers={data.modifiers}
+              itemModifierLinks={data.itemModifierLinks}
+              tables={data.tables}
+              selectedTableId={selectedTableId}
+              onSelectTable={setSelectedTableId}
+              onOrderCompleted={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {activeTab === 'tables' && (
+            <TablesScreen
+              store={data.store}
+              user={currentUser}
+              activeShift={data.activeShift}
+              tables={data.tables}
+              openOrders={openOrders}
+              onStartOrderForTable={(tableId) => {
+                setSelectedTableId(tableId);
+                setActiveTab('sell');
+              }}
+              onOrdersMutated={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {activeTab === 'shifts' && (
+            <ShiftsOrdersScreen
+              store={data.store}
+              user={currentUser}
+              users={data.users}
+              tables={data.tables}
+              activeShift={data.activeShift}
+              recentShifts={data.recentShifts}
+              recentOrders={data.recentOrders}
+              onChanged={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {activeTab === 'customize' && canViewCustomize && (
+            <CustomizeScreen
+              store={data.store}
+              user={currentUser}
+              categories={data.categories}
+              items={data.allItems}
+              securitySettings={data.security}
+              onSaved={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+            />
+          )}
+        </main>
+      </div>
+    </div>
   );
 }
