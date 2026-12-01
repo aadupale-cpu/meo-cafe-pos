@@ -346,7 +346,7 @@ export function WelfareScreen({
             <h3 style={{ fontSize: '1.08rem' }}>{t.welfare.settingsTitle}</h3>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
             <label className="field-label">
               <span>{t.welfare.maxSessionMin}</span>
               <input
@@ -442,7 +442,7 @@ export function WelfareScreen({
           <strong style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
             {t.welfare.tierConfigTitle}
           </strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
             {draftTiers.map((tierMeta, idx) => (
               <div
                 key={tierMeta.tier}

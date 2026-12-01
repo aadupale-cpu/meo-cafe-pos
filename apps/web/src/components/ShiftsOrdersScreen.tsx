@@ -154,7 +154,7 @@ export function ShiftsOrdersScreen({
           </button>
         </form>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
           {/* Active Shift Reconciliation */}
           <form
             className="paper-card"

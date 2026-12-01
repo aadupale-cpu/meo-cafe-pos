@@ -153,7 +153,7 @@ export function CustomizeScreen({
       )}
 
       {/* Store Branding & Security Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
         <form className="paper-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }} onSubmit={handleSaveStore}>
           <h3 style={{ fontSize: '1.08rem' }}>{t.customize.storeSection}</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -265,7 +265,7 @@ export function CustomizeScreen({
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '10px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
           {items.map((item) => (
             <div
               key={item.id}
@@ -374,7 +374,7 @@ export function CustomizeScreen({
                 onChange={(e) => setEditingItem({ ...editingItem, description_en: e.target.value })}
               />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <label className="field-label">
                 <span>{t.customize.itemPrice}</span>
                 <input
@@ -406,7 +406,7 @@ export function CustomizeScreen({
                 </select>
               </label>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <label className="field-label">
                 <span>{t.customize.itemKind}</span>
                 <select

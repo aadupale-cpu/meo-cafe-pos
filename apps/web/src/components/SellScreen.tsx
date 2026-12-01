@@ -447,11 +447,11 @@ export function SellScreen({
           </div>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
           <select
             aria-label={t.tables.title}
             className="field-select"
-            style={{ minWidth: '190px', fontWeight: 600 }}
+            style={{ width: 'auto', flex: '1 1 180px', maxWidth: '100%', fontWeight: 600 }}
             value={selectedTableId ?? ''}
             onChange={(e) => onSelectTable(e.target.value || null)}
           >

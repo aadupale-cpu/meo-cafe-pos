@@ -224,7 +224,7 @@ export function CatProfileModal({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <label className="field-label">
                 <span>{t.cats.catName}</span>
                 <input
@@ -246,7 +246,7 @@ export function CatProfileModal({
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <label className="field-label">
                 <span>{t.cats.tier}</span>
                 <select
@@ -437,7 +437,7 @@ export function CatProfileModal({
                   <CalendarClock size={16} color="var(--wash-matcha-ink)" />
                   <span>{t.cats.todayShift}</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '8px', alignItems: 'end' }}>
+                <div className="form-row-2">
                   <label className="field-label">
                     <span>{t.cats.startTime}</span>
                     <input
@@ -456,10 +456,10 @@ export function CatProfileModal({
                       onChange={(e) => setShiftEnd(e.target.value)}
                     />
                   </label>
-                  <button type="submit" className="tap-btn" style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
-                    {t.cats.saveShift}
-                  </button>
                 </div>
+                <button type="submit" className="tap-btn" style={{ alignSelf: 'flex-start', padding: '8px 16px', fontSize: '0.82rem' }}>
+                  {t.cats.saveShift}
+                </button>
               </form>
 
               {/* Health & Vaccine Log */}
@@ -493,7 +493,7 @@ export function CatProfileModal({
                       gap: '8px',
                     }}
                   >
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                    <div className="form-row-3">
                       <label className="field-label">
                         <span>Type</span>
                         <select

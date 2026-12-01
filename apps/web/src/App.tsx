@@ -297,10 +297,8 @@ export function App() {
           onClick={() => setActiveTab('tables')}
         >
           <Grid2X2 size={20} />
-          <span>
-            {t.nav.tables}
-            {openOrders.length > 0 ? ` (${openOrders.length})` : ''}
-          </span>
+          <span>{t.nav.tables}</span>
+          {openOrders.length > 0 && <em className="nav-badge-dot">{openOrders.length}</em>}
         </button>
 
         <button
@@ -320,10 +318,8 @@ export function App() {
           onClick={() => setActiveTab('welfare')}
         >
           <HeartPulse size={20} />
-          <span>
-            {t.nav.welfare}
-            {welfareAlertCount > 0 ? ` (${welfareAlertCount})` : ''}
-          </span>
+          <span>{t.nav.welfare}</span>
+          {welfareAlertCount > 0 && <em className="nav-badge-dot">{welfareAlertCount}</em>}
         </button>
 
         <button
@@ -352,41 +348,58 @@ export function App() {
       {/* Main Content Workspace */}
       <div className="pos-main">
         <header className="pos-header">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <strong className="font-display" style={{ fontSize: '1.05rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+            <strong className="font-display" style={{ fontSize: '0.98rem' }}>
               {data.store.name}
             </strong>
             <button
               type="button"
               className={`wash-pill ${data.activeShift ? 'wash-matcha' : 'wash-peach'}`}
-              style={{ cursor: 'pointer' }}
+              style={{ cursor: 'pointer', padding: '5px 10px', fontSize: '0.75rem' }}
               onClick={() => setActiveTab('shifts')}
             >
               {data.activeShift ? t.app.shiftOpenBadge : t.app.noShiftBadge}
             </button>
-            <span className={`wash-pill ${online ? 'wash-espresso' : 'wash-lavender'}`}>
+            <span
+              className={`wash-pill ${online ? 'wash-espresso' : 'wash-lavender'}`}
+              style={{ padding: '5px 8px', fontSize: '0.75rem' }}
+              title={online ? t.app.onlineMode : t.app.offlineMode}
+            >
               {online ? <Wifi size={13} /> : <WifiOff size={13} />}
-              {online ? t.app.onlineMode : t.app.offlineMode}
+              <span className="hide-mobile">
+                {online ? t.app.onlineMode : t.app.offlineMode}
+              </span>
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <div className="lang-switch" role="group" aria-label="Language">
-              <button type="button" aria-pressed={locale === 'vi'} onClick={() => setLocale('vi')}>
+              <button
+                type="button"
+                style={{ minHeight: '34px', minWidth: '38px', fontSize: '0.76rem' }}
+                aria-pressed={locale === 'vi'}
+                onClick={() => setLocale('vi')}
+              >
                 {t.lang.vi}
               </button>
-              <button type="button" aria-pressed={locale === 'en'} onClick={() => setLocale('en')}>
+              <button
+                type="button"
+                style={{ minHeight: '34px', minWidth: '38px', fontSize: '0.76rem' }}
+                aria-pressed={locale === 'en'}
+                onClick={() => setLocale('en')}
+              >
                 {t.lang.en}
               </button>
             </div>
             <button
               type="button"
               className="tap-btn"
-              style={{ minHeight: '42px', padding: '6px 12px', fontSize: '0.8rem' }}
+              aria-label={t.app.signOut}
+              style={{ minHeight: '40px', minWidth: '40px', padding: '6px 10px', fontSize: '0.78rem' }}
               onClick={() => setCurrentUser(null)}
             >
               <LogOut size={16} />
-              <span>{t.app.signOut}</span>
+              <span className="hide-mobile">{t.app.signOut}</span>
             </button>
           </div>
         </header>
