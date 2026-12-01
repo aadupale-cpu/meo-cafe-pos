@@ -29,6 +29,7 @@ import {
   saveLocalBankEvent,
 } from '../db/repositories/paymentRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import {
   getApiBaseUrl,
   notifyServerManualConfirm,
@@ -470,7 +471,7 @@ export function CashPaymentModal({
                 }}
               >
                 <img
-                  src="/art/mascot-coffee-cat.jpg"
+                  src={assetUrl('/art/mascot-coffee-cat.jpg')}
                   alt={t.cash.qrPaid}
                   className="watercolor-art"
                   style={{ width: '160px', height: '160px', borderRadius: 'var(--radius-md)' }}

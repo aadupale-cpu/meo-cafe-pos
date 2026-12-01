@@ -6,6 +6,7 @@ import {
   type CatWelfareSnapshot,
 } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 
 interface CatGachaModalProps {
   snapshots: CatWelfareSnapshot[];
@@ -119,7 +120,7 @@ export function CatGachaModal({
           {eligibleInFilter.length === 0 ? (
             <div style={{ padding: '10px 6px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <img
-                src="/art/gacha-capsule-cat.jpg"
+                src={assetUrl('/art/gacha-capsule-cat.jpg')}
                 alt={t.gacha.noEligibleTitle}
                 className="watercolor-art gacha-capsule-img"
                 style={{ opacity: 0.55, margin: '0 auto' }}
@@ -138,7 +139,7 @@ export function CatGachaModal({
                 style={{ width: '136px', height: '136px', borderColor: 'var(--wash-lavender-ink)' }}
               >
                 <img
-                  src={result.cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                  src={assetUrl(result.cat.photo_uri)}
                   alt={result.cat.name}
                   className="watercolor-art"
                 />
@@ -174,7 +175,7 @@ export function CatGachaModal({
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
               <img
-                src="/art/gacha-capsule-cat.jpg"
+                src={assetUrl('/art/gacha-capsule-cat.jpg')}
                 alt={t.gacha.title}
                 className={`watercolor-art gacha-capsule-img ${rolling ? 'rolling' : ''}`}
               />

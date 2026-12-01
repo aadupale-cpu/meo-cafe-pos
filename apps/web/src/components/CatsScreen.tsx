@@ -13,6 +13,7 @@ import { db } from '../db/database.ts';
 import { updateCatStatus } from '../db/repositories/catRepo.ts';
 import type { CatWelfareSnapshot } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import { CatGachaModal } from './CatGachaModal.tsx';
 import { CatProfileModal } from './CatProfileModal.tsx';
 
@@ -155,7 +156,7 @@ export function CatsScreen({
               >
                 <div className="roster-avatar">
                   <img
-                    src={cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                    src={assetUrl(cat.photo_uri)}
                     alt={cat.name}
                     className="watercolor-art"
                   />

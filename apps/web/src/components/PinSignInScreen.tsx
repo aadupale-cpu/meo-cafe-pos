@@ -7,6 +7,7 @@ import {
   verifyUserPinWithLockout,
 } from '../db/repositories/authRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 
 interface PinSignInScreenProps {
   store: Store;
@@ -102,7 +103,7 @@ export function PinSignInScreen({
       <section className="paper-card pin-card">
         <div className="pin-mascot">
           <img
-            src={store.logo_uri ?? '/art/mascot-coffee-cat.jpg'}
+            src={assetUrl(store.logo_uri)}
             alt={store.name}
             className="watercolor-art"
           />

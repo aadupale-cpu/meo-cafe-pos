@@ -1,6 +1,8 @@
 # Mèo Mây Café POS — Complete Project Handoff (All Phases 1A–4 Delivered)
 
 > **Project Path**: `/storage/emulated/0/prj/meo-cafe-pos`
+> **GitHub Repo**: `https://github.com/aadupale-cpu/meo-cafe-pos`
+> **Live GitHub Pages Preview**: `https://aadupale-cpu.github.io/meo-cafe-pos/` (supports offline PWA install + local self-hosting via default `base: '/'`)
 > **Status**: **ALL PLANNED PHASES COMPLETE (1A, 1B, 2, 1C, 3, 4)** ✅
 > **Reference Blueprint**: `docs/BLUEPRINT.md` · **Project Rules**: `AGENTS.md`
 

@@ -16,6 +16,7 @@ import type { CustomerSummary } from '../db/repositories/loyaltyRepo.ts';
 import { startCompanionSession } from '../db/repositories/sessionRepo.ts';
 import type { CatWelfareSnapshot } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import { CatGachaModal } from './CatGachaModal.tsx';
 import { CustomerLookupBar } from './CustomerLookupBar.tsx';
 
@@ -294,7 +295,7 @@ export function PackagePickerModal({
                   }}
                 >
                   <img
-                    src={snap.cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                    src={assetUrl(snap.cat.photo_uri)}
                     alt={snap.cat.name}
                     className="watercolor-art"
                     style={{ width: '32px', height: '32px', borderRadius: '50%' }}

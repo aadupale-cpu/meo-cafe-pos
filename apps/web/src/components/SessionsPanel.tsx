@@ -36,6 +36,7 @@ import {
 } from '../db/repositories/sessionRepo.ts';
 import type { CatWelfareSnapshot } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import { CashPaymentModal } from './CashPaymentModal.tsx';
 
 interface SessionsPanelProps {
@@ -186,7 +187,7 @@ export function SessionsPanel({
           }}
         >
           <img
-            src="/art/gacha-capsule-cat.jpg"
+            src={assetUrl('/art/gacha-capsule-cat.jpg')}
             alt="Sessions"
             className="watercolor-art"
             style={{ width: '96px', height: '96px', borderRadius: 'var(--radius-md)' }}
@@ -230,7 +231,7 @@ export function SessionsPanel({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                     <div className="roster-avatar" style={{ width: '54px', height: '54px' }}>
                       <img
-                        src={currentCat?.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                        src={assetUrl(currentCat?.photo_uri)}
                         alt={currentCat?.name ?? t.sessions.anyCat}
                         className="watercolor-art"
                       />
@@ -480,7 +481,7 @@ export function SessionsPanel({
                       onClick={() => void handleSwapCat(snap.cat.id)}
                     >
                       <img
-                        src={snap.cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                        src={assetUrl(snap.cat.photo_uri)}
                         alt={snap.cat.name}
                         className="watercolor-art"
                         style={{ width: '48px', height: '48px', borderRadius: '50%' }}

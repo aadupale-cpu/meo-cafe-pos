@@ -1,21 +1,25 @@
-const FALLBACK_CACHE = 'meo-cafe-shell-v1';
-const CORE_SHELL = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/art/mascot-coffee-cat.jpg',
-  '/art/cat-mochi.jpg',
-  '/art/cat-matcha.jpg',
-  '/art/cat-yuzu.jpg',
-  '/art/cat-boba.jpg',
-  '/art/cat-kuro.jpg',
-  '/art/cat-banhmi.jpg',
-  '/art/gacha-capsule-cat.jpg',
+const FALLBACK_CACHE = 'meo-cafe-shell-v2';
+const RELATIVE_CORE_SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './art/mascot-coffee-cat.jpg',
+  './art/cat-mochi.jpg',
+  './art/cat-matcha.jpg',
+  './art/cat-yuzu.jpg',
+  './art/cat-boba.jpg',
+  './art/cat-kuro.jpg',
+  './art/cat-banhmi.jpg',
+  './art/gacha-capsule-cat.jpg',
 ];
+
+function scopeUrl(rel) {
+  return new URL(rel, self.registration.scope).href;
+}
 
 async function resolvePrecacheList() {
   try {
-    const res = await fetch('/precache-manifest.json', { cache: 'no-store' });
+    const res = await fetch(scopeUrl('./precache-manifest.json'), { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data.assets) && data.assets.length > 0) {
@@ -25,7 +29,10 @@ async function resolvePrecacheList() {
   } catch {
     // Fallback during dev server or offline reinstall
   }
-  return { cacheName: FALLBACK_CACHE, assets: CORE_SHELL };
+  return {
+    cacheName: FALLBACK_CACHE,
+    assets: RELATIVE_CORE_SHELL.map(scopeUrl),
+  };
 }
 
 self.addEventListener('install', (event) => {
@@ -77,7 +84,7 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       } catch {
         if (request.mode === 'navigate') {
-          const fallback = await caches.match('/index.html');
+          const fallback = await caches.match(scopeUrl('./index.html'));
           if (fallback) return fallback;
         }
         return new Response('Offline', { status: 503, statusText: 'Offline' });

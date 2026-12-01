@@ -4,6 +4,7 @@ Meet Mèo Mây Café — a soft watercolor café app concept designed to keep co
 
 Warm matcha tones, hand-painted kitties, and a calm, simple flow made for real café days. 🌿✨
 
-Preview the project: https://github.com/aadupale-cpu/meo-cafe-pos
+Try the live preview: https://aadupale-cpu.github.io/meo-cafe-pos/
+Source: https://github.com/aadupale-cpu/meo-cafe-pos
 
 #CatCafe #CafeConcept #WatercolorDesign #CozyCafe #MatchaVibes #CuteCats #AppDesign

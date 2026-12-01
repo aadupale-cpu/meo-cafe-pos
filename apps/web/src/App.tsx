@@ -58,6 +58,7 @@ import {
 } from './db/repositories/welfareRepo.ts';
 import { seedDatabaseIfEmpty } from './db/seed.ts';
 import { useI18n } from './i18n/I18nContext.tsx';
+import { assetUrl } from './utils/assetUrl.ts';
 
 type NavTab = 'sell' | 'tables' | 'cats' | 'welfare' | 'shifts' | 'customize';
 
@@ -243,7 +244,7 @@ export function App() {
       <main className="pin-screen">
         <div className="paper-card pin-card">
           <div className="pin-mascot">
-            <img src="/art/mascot-coffee-cat.jpg" alt="Loading" className="watercolor-art" />
+            <img src={assetUrl('/art/mascot-coffee-cat.jpg')} alt="Loading" className="watercolor-art" />
           </div>
           <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>{t.app.loading}</p>
         </div>
@@ -284,7 +285,7 @@ export function App() {
       <nav className="pos-nav" aria-label="Main navigation">
         <div className="pos-nav-brand">
           <img
-            src={data.store.logo_uri ?? '/art/mascot-coffee-cat.jpg'}
+            src={assetUrl(data.store.logo_uri)}
             alt={data.store.name}
             className="watercolor-art"
             style={{ width: '40px', height: '40px', borderRadius: '50%' }}

@@ -7,6 +7,7 @@ import {
   type OwnerDashboardReport,
 } from '../db/repositories/reportRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 
 interface OwnerDashboardPanelProps {
   storeId: string;
@@ -242,7 +243,7 @@ export function OwnerDashboardPanel({ storeId, refreshKey }: OwnerDashboardPanel
               style={{ padding: '4px 12px 4px 4px', gap: '8px' }}
             >
               <img
-                src={cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                src={assetUrl(cat.photo_uri)}
                 alt={cat.name}
                 className="watercolor-art"
                 style={{ width: '28px', height: '28px', borderRadius: '50%' }}

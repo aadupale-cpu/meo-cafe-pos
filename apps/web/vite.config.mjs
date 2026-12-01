@@ -6,12 +6,20 @@ import { defineConfig } from 'vite';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+function normalizeBase(raw) {
+  if (!raw || raw === '/') return '/';
+  const withLead = raw.startsWith('/') ? raw : `/${raw}`;
+  return withLead.endsWith('/') ? withLead : `${withLead}/`;
+}
+
+const basePath = normalizeBase(process.env.VITE_BASE_PATH || '/');
+
 function collectPublicArt() {
   const artDir = resolve(__dirname, 'public/art');
   try {
     return readdirSync(artDir)
       .filter((f) => /\.(jpg|jpeg|png|webp|svg)$/i.test(f))
-      .map((f) => `/art/${f}`);
+      .map((f) => `${basePath}art/${f}`);
   } catch {
     return [];
   }
@@ -19,16 +27,21 @@ function collectPublicArt() {
 
 /**
  * Emits dist/precache-manifest.json at build time so public/sw.js
- * precaches every hashed bundle + watercolor illustration for offline PWA use.
+ * precaches every hashed bundle + watercolor illustration for offline PWA use,
+ * both at root "/" and at GitHub Pages subpath "/meo-cafe-pos/".
  */
 function offlinePrecachePlugin() {
   return {
     name: 'meo-offline-precache',
     writeBundle(options, bundle) {
       const outDir = options.dir || resolve(__dirname, 'dist');
-      const assets = new Set(['/', '/index.html', '/manifest.webmanifest']);
+      const assets = new Set([
+        basePath,
+        `${basePath}index.html`,
+        `${basePath}manifest.webmanifest`,
+      ]);
       for (const fileName of Object.keys(bundle)) {
-        assets.add(`/${fileName}`);
+        assets.add(`${basePath}${fileName}`);
       }
       for (const art of collectPublicArt()) {
         assets.add(art);
@@ -43,6 +56,7 @@ function offlinePrecachePlugin() {
 
 export default defineConfig({
   root: __dirname,
+  base: basePath,
   plugins: [react(), offlinePrecachePlugin()],
   resolve: {
     alias: {

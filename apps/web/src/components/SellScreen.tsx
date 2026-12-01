@@ -29,6 +29,7 @@ import {
   type NewOrderLineInput,
 } from '../db/repositories/orderRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import type { CustomerSummary } from '../db/repositories/loyaltyRepo.ts';
 import { CashPaymentModal } from './CashPaymentModal.tsx';
 import { CustomerLookupBar } from './CustomerLookupBar.tsx';
@@ -442,7 +443,7 @@ export function SellScreen({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <img
-                src={selectedCompanionCat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                src={assetUrl(selectedCompanionCat.photo_uri)}
                 alt={selectedCompanionCat.name}
                 className="watercolor-art"
                 style={{ width: '40px', height: '40px', borderRadius: '50%' }}

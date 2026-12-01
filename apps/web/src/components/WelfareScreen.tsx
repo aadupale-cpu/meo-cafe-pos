@@ -19,6 +19,7 @@ import {
   type WelfareAlert,
 } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 
 interface WelfareScreenProps {
   storeId: string;
@@ -184,7 +185,7 @@ export function WelfareScreen({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div className="roster-avatar" style={{ width: '50px', height: '50px' }}>
                     <img
-                      src={cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                      src={assetUrl(cat.photo_uri)}
                       alt={cat.name}
                       className="watercolor-art"
                     />

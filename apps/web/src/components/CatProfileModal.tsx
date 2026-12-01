@@ -19,6 +19,7 @@ import {
   type CatWelfareSnapshot,
 } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { assetUrl } from '../utils/assetUrl.ts';
 import { compressImageFile } from '../utils/imageCompress.ts';
 
 const PRESET_WATERCOLOR_PORTRAITS = [
@@ -196,7 +197,7 @@ export function CatProfileModal({
           <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div className="roster-avatar">
-                <img src={photoUri} alt={name || 'Cat'} className="watercolor-art" />
+                <img src={assetUrl(photoUri)} alt={name || 'Cat'} className="watercolor-art" />
               </div>
               <label className="tap-btn" style={{ fontSize: '0.8rem', cursor: 'pointer' }}>
                 <ImagePlus size={16} />
@@ -218,7 +219,7 @@ export function CatProfileModal({
                     aria-pressed={photoUri === art}
                     onClick={() => setPhotoUri(art)}
                   >
-                    <img src={art} alt="Preset cat" className="watercolor-art" style={{ width: '100%', height: '100%' }} />
+                    <img src={assetUrl(art)} alt="Preset cat" className="watercolor-art" style={{ width: '100%', height: '100%' }} />
                   </button>
                 ))}
               </div>
@@ -343,7 +344,7 @@ export function CatProfileModal({
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <div className="roster-avatar" style={{ width: '96px', height: '96px' }}>
                   <img
-                    src={snapshot.cat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                    src={assetUrl(snapshot.cat.photo_uri)}
                     alt={snapshot.cat.name}
                     className="watercolor-art"
                   />

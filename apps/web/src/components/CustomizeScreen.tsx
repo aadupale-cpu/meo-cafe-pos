@@ -18,6 +18,7 @@ import { upsertMenuItem, upsertSetting, upsertStore } from '../db/repositories/c
 import { resetToDemoTemplate } from '../db/seed.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { checkServerHealth, getApiBaseUrl, setApiBaseUrl } from '../utils/apiClient.ts';
+import { assetUrl } from '../utils/assetUrl.ts';
 import { compressImageFile } from '../utils/imageCompress.ts';
 
 interface CustomizeScreenProps {
@@ -205,7 +206,7 @@ export function CustomizeScreen({
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div className="pin-mascot" style={{ width: '76px', height: '76px', flexShrink: 0 }}>
               <img
-                src={logoUri ?? '/art/mascot-coffee-cat.jpg'}
+                src={assetUrl(logoUri)}
                 alt={storeName}
                 className="watercolor-art"
               />

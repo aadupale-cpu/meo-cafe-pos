@@ -2,7 +2,8 @@
   "name": "Mèo Mây Café POS",
   "short_name": "Mèo Mây POS",
   "description": "Offline-first Cat Cafe POS & Cat Companion App",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FAF7F2",
@@ -10,7 +11,7 @@
   "lang": "vi",
   "icons": [
     {
-      "src": "/art/mascot-coffee-cat.jpg",
+      "src": "./art/mascot-coffee-cat.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any maskable"
