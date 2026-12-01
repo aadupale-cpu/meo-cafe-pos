@@ -5,11 +5,13 @@ import type {
   CatShift,
   CatStatus,
   CatTierMeta,
+  OvertimeRule,
   User,
   WelfareSettings,
 } from '@meo/shared';
 import { db } from '../db/database.ts';
 import { updateCatStatus } from '../db/repositories/catRepo.ts';
+import { saveOvertimeRule } from '../db/repositories/sessionRepo.ts';
 import {
   saveCatTierConfigs,
   saveWelfareSettings,
@@ -25,6 +27,7 @@ interface WelfareScreenProps {
   todayShifts: CatShift[];
   welfareSettings: WelfareSettings;
   tierConfigs: CatTierMeta[];
+  overtimeRule: OvertimeRule;
   onMutated: (message: string) => void;
 }
 
@@ -35,6 +38,7 @@ export function WelfareScreen({
   todayShifts,
   welfareSettings,
   tierConfigs,
+  overtimeRule,
   onMutated,
 }: WelfareScreenProps) {
   const { locale, t } = useI18n();
@@ -42,6 +46,7 @@ export function WelfareScreen({
 
   const [draftSettings, setDraftSettings] = useState<WelfareSettings>(welfareSettings);
   const [draftTiers, setDraftTiers] = useState<CatTierMeta[]>(tierConfigs);
+  const [draftOvertime, setDraftOvertime] = useState<OvertimeRule>(overtimeRule);
 
   const allAlerts: WelfareAlert[] = snapshots.flatMap((s) => s.alerts);
   const shiftByCat = new Map(todayShifts.map((s) => [s.cat_id, s]));
@@ -75,6 +80,7 @@ export function WelfareScreen({
     if (!canEditSettings) return;
     await saveWelfareSettings(db, storeId, draftSettings);
     await saveCatTierConfigs(db, storeId, draftTiers);
+    await saveOvertimeRule(db, storeId, draftOvertime);
     onMutated(t.welfare.savedToast);
   };
 
@@ -489,6 +495,61 @@ export function WelfareScreen({
                 />
               </div>
             ))}
+          </div>
+
+          <strong style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+            {t.welfare.overtimeTitle}
+          </strong>
+          <div className="form-row-3">
+            <label className="field-label">
+              <span>{t.welfare.overtimeMode}</span>
+              <select
+                className="field-select"
+                value={draftOvertime.mode}
+                onChange={(e) =>
+                  setDraftOvertime({
+                    ...draftOvertime,
+                    mode: e.target.value as OvertimeRule['mode'],
+                  })
+                }
+              >
+                <option value="per_block">{t.welfare.overtimePerBlock}</option>
+                <option value="flat">{t.welfare.overtimeFlat}</option>
+              </select>
+            </label>
+            {draftOvertime.mode === 'per_block' && (
+              <label className="field-label">
+                <span>{t.welfare.overtimeBlockMin}</span>
+                <input
+                  type="number"
+                  min={1}
+                  className="field-input tabular-nums"
+                  value={draftOvertime.block_min}
+                  onChange={(e) =>
+                    setDraftOvertime({
+                      ...draftOvertime,
+                      block_min: Math.max(1, Number(e.target.value) || 15),
+                    })
+                  }
+                />
+              </label>
+            )}
+            <label className="field-label">
+              <span>{t.welfare.overtimeFeeVnd}</span>
+              <input
+                type="number"
+                min={0}
+                step={5000}
+                className="field-input tabular-nums"
+                value={draftOvertime.fee_vnd}
+                onChange={(e) =>
+                  setDraftOvertime({
+                    ...draftOvertime,
+                    fee_vnd: Math.max(0, Math.trunc(Number(e.target.value) || 0)),
+                  })
+                }
+              />
+            </label>
           </div>
 
           <button type="submit" className="tap-btn tap-btn-primary" style={{ alignSelf: 'flex-start' }}>

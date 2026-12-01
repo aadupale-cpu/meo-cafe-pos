@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_CAT_TIERS,
+  DEFAULT_OVERTIME_RULE,
   DEFAULT_SECURITY_SETTINGS,
   DEFAULT_WELFARE_SETTINGS,
   type Cat,
@@ -24,6 +25,7 @@ import {
   type MenuItemModifierGroup,
   type Modifier,
   type ModifierGroup,
+  type OvertimeRule,
   type SecuritySettings,
   type Shift,
   type Store,
@@ -32,6 +34,7 @@ import {
 } from '@meo/shared';
 import { CatsScreen } from './components/CatsScreen.tsx';
 import { CustomizeScreen } from './components/CustomizeScreen.tsx';
+import { PackagePickerModal } from './components/PackagePickerModal.tsx';
 import { PinSignInScreen } from './components/PinSignInScreen.tsx';
 import { SellScreen } from './components/SellScreen.tsx';
 import { ShiftsOrdersScreen } from './components/ShiftsOrdersScreen.tsx';
@@ -43,6 +46,11 @@ import {
   listRecentOrdersWithDetails,
   type OrderWithDetails,
 } from './db/repositories/orderRepo.ts';
+import {
+  getOvertimeRule,
+  listSessionsWithDetails,
+  type SessionWithDetails,
+} from './db/repositories/sessionRepo.ts';
 import { getOpenShift, listRecentShifts } from './db/repositories/shiftRepo.ts';
 import {
   loadStoreWelfareSnapshots,
@@ -69,9 +77,11 @@ interface LoadedData {
   recentOrders: OrderWithDetails[];
   security: SecuritySettings;
   welfareSettings: WelfareSettings;
+  overtimeRule: OvertimeRule;
   tierConfigs: CatTierMeta[];
   catSnapshots: CatWelfareSnapshot[];
   todayCatShifts: CatShift[];
+  sessions: SessionWithDetails[];
 }
 
 export function App() {
@@ -82,6 +92,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('sell');
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [selectedCompanionCat, setSelectedCompanionCat] = useState<Cat | null>(null);
+  const [quickSessionCat, setQuickSessionCat] = useState<Cat | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [data, setData] = useState<LoadedData>({
@@ -100,9 +111,11 @@ export function App() {
     recentOrders: [],
     security: DEFAULT_SECURITY_SETTINGS,
     welfareSettings: DEFAULT_WELFARE_SETTINGS,
+    overtimeRule: DEFAULT_OVERTIME_RULE,
     tierConfigs: DEFAULT_CAT_TIERS,
     catSnapshots: [],
     todayCatShifts: [],
+    sessions: [],
   });
 
   const showToast = useCallback((message: string) => {
@@ -133,6 +146,8 @@ export function App() {
       recentOrders,
       security,
       welfareBundle,
+      overtimeRule,
+      sessions,
     ] = await Promise.all([
       db.users.where('store_id').equals(store.id).toArray(),
       db.dining_tables.where('store_id').equals(store.id).toArray(),
@@ -146,6 +161,8 @@ export function App() {
       listRecentOrdersWithDetails(db, store.id),
       getSecuritySettings(db, store.id),
       loadStoreWelfareSnapshots(db, store.id),
+      getOvertimeRule(db, store.id),
+      listSessionsWithDetails(db, store.id),
     ]);
 
     setData({
@@ -164,9 +181,11 @@ export function App() {
       recentOrders,
       security,
       welfareSettings: welfareBundle.settings,
+      overtimeRule,
       tierConfigs: welfareBundle.tierConfigs,
       catSnapshots: welfareBundle.snapshots,
       todayCatShifts: welfareBundle.todayShifts,
+      sessions,
     });
   }, []);
 
@@ -435,6 +454,11 @@ export function App() {
               activeShift={data.activeShift}
               tables={data.tables}
               openOrders={openOrders}
+              items={data.items}
+              sessions={data.sessions}
+              catSnapshots={data.catSnapshots}
+              tierConfigs={data.tierConfigs}
+              welfareSettings={data.welfareSettings}
               onStartOrderForTable={(tableId) => {
                 setSelectedTableId(tableId);
                 setActiveTab('sell');
@@ -459,9 +483,8 @@ export function App() {
                 showToast(msg);
               }}
               onPickCatForSell={(cat) => {
+                setQuickSessionCat(cat);
                 setSelectedCompanionCat(cat);
-                setActiveTab('sell');
-                showToast(`${t.cats.matchedBanner} ${cat.name}`);
               }}
             />
           )}
@@ -474,6 +497,7 @@ export function App() {
               todayShifts={data.todayCatShifts}
               welfareSettings={data.welfareSettings}
               tierConfigs={data.tierConfigs}
+              overtimeRule={data.overtimeRule}
               onMutated={async (msg) => {
                 await reloadLocalData();
                 showToast(msg);
@@ -512,6 +536,30 @@ export function App() {
           )}
         </main>
       </div>
+
+      {/* Quick Package Picker launched from Cats / Mystery Cat Gacha */}
+      {quickSessionCat && (
+        <PackagePickerModal
+          store={data.store}
+          user={currentUser}
+          activeShift={data.activeShift}
+          tables={data.tables}
+          sessionPackages={data.items.filter((i) => i.kind === 'session')}
+          drinks={data.items.filter((i) => i.kind === 'drink')}
+          treats={data.items.filter((i) => i.kind === 'treat')}
+          catSnapshots={data.catSnapshots}
+          tierConfigs={data.tierConfigs}
+          welfareSettings={data.welfareSettings}
+          initialCatId={quickSessionCat.id}
+          onClose={() => setQuickSessionCat(null)}
+          onStarted={async (msg) => {
+            setQuickSessionCat(null);
+            setActiveTab('tables');
+            await reloadLocalData();
+            showToast(msg);
+          }}
+        />
+      )}
     </div>
   );
 }

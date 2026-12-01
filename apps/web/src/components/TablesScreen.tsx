@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Banknote, Coffee, PlusCircle, Trash2 } from 'lucide-react';
+import { Banknote, Coffee, PlusCircle, Timer, Trash2 } from 'lucide-react';
 import {
   formatVnd,
+  type CatTierMeta,
   type DiningTable,
+  type MenuItem,
   type Shift,
   type Store,
   type User,
+  type WelfareSettings,
 } from '@meo/shared';
 import { db } from '../db/database.ts';
 import {
@@ -13,9 +16,13 @@ import {
   voidOrder,
   type OrderWithDetails,
 } from '../db/repositories/orderRepo.ts';
+import type { SessionWithDetails } from '../db/repositories/sessionRepo.ts';
+import type { CatWelfareSnapshot } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { CashPaymentModal } from './CashPaymentModal.tsx';
 import { ManagerPinModal } from './ManagerPinModal.tsx';
+import { PackagePickerModal } from './PackagePickerModal.tsx';
+import { SessionsPanel } from './SessionsPanel.tsx';
 
 interface TablesScreenProps {
   store: Store;
@@ -23,8 +30,14 @@ interface TablesScreenProps {
   activeShift: Shift | null;
   tables: DiningTable[];
   openOrders: OrderWithDetails[];
+  items: MenuItem[];
+  sessions: SessionWithDetails[];
+  catSnapshots: CatWelfareSnapshot[];
+  tierConfigs: CatTierMeta[];
+  welfareSettings: WelfareSettings;
+  defaultSubTab?: 'sessions' | 'tables';
   onStartOrderForTable: (tableId: string | null) => void;
-  onOrdersMutated: (message: string) => void;
+  onOrdersMutated: (message: string) => Promise<void> | void;
 }
 
 export function TablesScreen({
@@ -33,12 +46,26 @@ export function TablesScreen({
   activeShift,
   tables,
   openOrders,
+  items,
+  sessions,
+  catSnapshots,
+  tierConfigs,
+  welfareSettings,
+  defaultSubTab = 'sessions',
   onStartOrderForTable,
   onOrdersMutated,
 }: TablesScreenProps) {
   const { locale, t } = useI18n();
+  const [subTab, setSubTab] = useState<'sessions' | 'tables'>(defaultSubTab);
+  const [showPackagePicker, setShowPackagePicker] = useState(false);
+  const [pickerTableId, setPickerTableId] = useState<string | null>(null);
   const [payingOrder, setPayingOrder] = useState<OrderWithDetails | null>(null);
   const [voidingOrder, setVoidingOrder] = useState<OrderWithDetails | null>(null);
+
+  const sessionPackages = items.filter((i) => i.kind === 'session' && i.active);
+  const drinks = items.filter((i) => i.kind === 'drink' && i.active);
+  const treats = items.filter((i) => i.kind === 'treat' && i.active);
+  const activeSessionCount = sessions.filter((s) => s.session.status !== 'ended').length;
 
   const openByTable = new Map<string, OrderWithDetails>();
   for (const entry of openOrders) {
@@ -49,14 +76,71 @@ export function TablesScreen({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div>
-        <h2 style={{ fontSize: '1.35rem' }}>{t.tables.title}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
-          {t.tables.subtitle}
-        </p>
+      {/* Sub-tabs: Cat Sessions (S6/S8) | Tables */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+        <button
+          type="button"
+          className="tap-btn"
+          style={{
+            background: subTab === 'sessions' ? 'var(--wash-lavender-bg)' : 'var(--paper-card)',
+            borderColor:
+              subTab === 'sessions' ? 'var(--wash-lavender-ink)' : 'var(--paper-border-strong)',
+            color: subTab === 'sessions' ? 'var(--wash-lavender-ink)' : 'var(--ink-secondary)',
+            fontSize: '0.86rem',
+          }}
+          onClick={() => setSubTab('sessions')}
+        >
+          <Timer size={17} />
+          <span>
+            {t.sessions.tabSessions} ({activeSessionCount})
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tap-btn"
+          style={{
+            background: subTab === 'tables' ? 'var(--wash-matcha-bg)' : 'var(--paper-card)',
+            borderColor:
+              subTab === 'tables' ? 'var(--wash-matcha-ink)' : 'var(--paper-border-strong)',
+            color: subTab === 'tables' ? 'var(--wash-matcha-ink)' : 'var(--ink-secondary)',
+            fontSize: '0.86rem',
+          }}
+          onClick={() => setSubTab('tables')}
+        >
+          <Coffee size={17} />
+          <span>
+            {t.sessions.tabTables} ({openOrders.length})
+          </span>
+        </button>
       </div>
 
-      <div className="tables-grid">
+      {subTab === 'sessions' ? (
+        <SessionsPanel
+          store={store}
+          user={user}
+          activeShift={activeShift}
+          tables={tables}
+          treats={treats}
+          sessions={sessions}
+          catSnapshots={catSnapshots}
+          tierConfigs={tierConfigs}
+          welfareSettings={welfareSettings}
+          onOpenNewSession={() => {
+            setPickerTableId(null);
+            setShowPackagePicker(true);
+          }}
+          onMutated={onOrdersMutated}
+        />
+      ) : (
+        <>
+          <div>
+            <h2 style={{ fontSize: '1.3rem' }}>{t.tables.title}</h2>
+            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+              {t.tables.subtitle}
+            </p>
+          </div>
+
+          <div className="tables-grid">
         {/* Takeaway Counter Tile */}
         <article className="paper-card table-tile" style={{ background: 'var(--wash-espresso-bg)' }}>
           <div>
@@ -139,19 +223,64 @@ export function TablesScreen({
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="tap-btn"
-                  onClick={() => onStartOrderForTable(table.id)}
-                >
-                  <PlusCircle size={17} />
-                  <span>{t.tables.openTicket}</span>
-                </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="tap-btn"
+                    style={{ fontSize: '0.82rem', padding: '6px 10px' }}
+                    onClick={() => onStartOrderForTable(table.id)}
+                  >
+                    <PlusCircle size={16} />
+                    <span>{t.tables.openTicket}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tap-btn"
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '6px 10px',
+                      background: 'var(--wash-lavender-bg)',
+                      borderColor: 'var(--wash-lavender-border)',
+                      color: 'var(--wash-lavender-ink)',
+                    }}
+                    onClick={() => {
+                      setPickerTableId(table.id);
+                      setShowPackagePicker(true);
+                    }}
+                  >
+                    <Timer size={15} />
+                    <span>{t.sessions.startNewBtn}</span>
+                  </button>
+                </div>
               )}
             </article>
           );
         })}
       </div>
+        </>
+      )}
+
+      {showPackagePicker && (
+        <PackagePickerModal
+          store={store}
+          user={user}
+          activeShift={activeShift}
+          tables={tables}
+          sessionPackages={sessionPackages}
+          drinks={drinks}
+          treats={treats}
+          catSnapshots={catSnapshots}
+          tierConfigs={tierConfigs}
+          welfareSettings={welfareSettings}
+          initialTableId={pickerTableId}
+          onClose={() => setShowPackagePicker(false)}
+          onStarted={async (msg) => {
+            setShowPackagePicker(false);
+            setSubTab('sessions');
+            await onOrdersMutated(msg);
+          }}
+        />
+      )}
 
       {payingOrder && (
         <CashPaymentModal
