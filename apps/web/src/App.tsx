@@ -435,6 +435,7 @@ export function App() {
               modifiers={data.modifiers}
               itemModifierLinks={data.itemModifierLinks}
               tables={data.tables}
+              cats={data.catSnapshots.map((s) => s.cat)}
               selectedTableId={selectedTableId}
               selectedCompanionCat={selectedCompanionCat}
               onClearCompanionCat={() => setSelectedCompanionCat(null)}
@@ -511,6 +512,8 @@ export function App() {
               user={currentUser}
               users={data.users}
               tables={data.tables}
+              cats={data.catSnapshots.map((s) => s.cat)}
+              items={data.allItems}
               activeShift={data.activeShift}
               recentShifts={data.recentShifts}
               recentOrders={data.recentOrders}

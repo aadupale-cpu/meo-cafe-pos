@@ -29,7 +29,9 @@ import {
   type NewOrderLineInput,
 } from '../db/repositories/orderRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import type { CustomerSummary } from '../db/repositories/loyaltyRepo.ts';
 import { CashPaymentModal } from './CashPaymentModal.tsx';
+import { CustomerLookupBar } from './CustomerLookupBar.tsx';
 import { ManagerPinModal } from './ManagerPinModal.tsx';
 import { ModifierModal, type ModifierGroupWithOptions } from './ModifierModal.tsx';
 
@@ -51,6 +53,7 @@ interface SellScreenProps {
   modifiers: Modifier[];
   itemModifierLinks: Array<{ item_id: string; group_id: string }>;
   tables: DiningTable[];
+  cats?: Cat[];
   selectedTableId: string | null;
   selectedCompanionCat?: Cat | null;
   onClearCompanionCat?: () => void;
@@ -68,6 +71,7 @@ export function SellScreen({
   modifiers,
   itemModifierLinks,
   tables,
+  cats = [],
   selectedTableId,
   selectedCompanionCat,
   onClearCompanionCat,
@@ -87,6 +91,7 @@ export function SellScreen({
   const [modifierTarget, setModifierTarget] = useState<MenuItem | null>(null);
   const [showCashModal, setShowCashModal] = useState(false);
   const [pendingCheckoutOrderId, setPendingCheckoutOrderId] = useState<string | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [showMobileTicket, setShowMobileTicket] = useState(false);
 
@@ -145,6 +150,7 @@ export function SellScreen({
   const clearCart = () => {
     setCart([]);
     setDiscount(null);
+    setSelectedCustomer(null);
     setShowMobileTicket(false);
   };
 
@@ -178,6 +184,7 @@ export function SellScreen({
       store_id: store.id,
       table_id: selectedTableId,
       shift_id: activeShift?.id ?? null,
+      customer_id: selectedCustomer?.customer.id ?? null,
       opened_by: user.id,
       lines: buildOrderLineInputs(),
       discount_vnd: discountVnd,
@@ -195,6 +202,7 @@ export function SellScreen({
       store_id: store.id,
       table_id: selectedTableId,
       shift_id: activeShift?.id ?? null,
+      customer_id: selectedCustomer?.customer.id ?? null,
       opened_by: user.id,
       lines: buildOrderLineInputs(),
       discount_vnd: discountVnd,
@@ -474,6 +482,14 @@ export function SellScreen({
 
           <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>{t.sell.tapHint}</span>
         </div>
+
+        {/* Optional Opt-In Customer Loyalty Lookup */}
+        <CustomerLookupBar
+          storeId={store.id}
+          cats={cats}
+          selectedCustomer={selectedCustomer}
+          onSelectCustomer={setSelectedCustomer}
+        />
 
         {/* Category Pills */}
         <div className="category-strip" role="tablist">

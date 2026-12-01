@@ -4,7 +4,9 @@ import {
   formatStoreDateTime,
   formatVnd,
   type BankEvent,
+  type Cat,
   type DiningTable,
+  type MenuItem,
   type Payment,
   type Shift,
   type Store,
@@ -29,13 +31,18 @@ import {
   notifyServerManualConfirm,
 } from '../utils/apiClient.ts';
 import { exportStoreOrdersCsv, triggerCsvDownload } from '../utils/csvExport.ts';
+import { LoyaltyPanel } from './LoyaltyPanel.tsx';
 import { ManagerPinModal } from './ManagerPinModal.tsx';
+import { OwnerDashboardPanel } from './OwnerDashboardPanel.tsx';
+import { StockRecipesPanel } from './StockRecipesPanel.tsx';
 
 interface ShiftsOrdersScreenProps {
   store: Store;
   user: User;
   users: User[];
   tables: DiningTable[];
+  cats?: Cat[];
+  items?: MenuItem[];
   activeShift: Shift | null;
   recentShifts: Shift[];
   recentOrders: OrderWithDetails[];
@@ -47,12 +54,16 @@ export function ShiftsOrdersScreen({
   user,
   users,
   tables,
+  cats = [],
+  items = [],
   activeShift,
   recentShifts,
   recentOrders,
   onChanged,
 }: ShiftsOrdersScreenProps) {
   const { locale, t } = useI18n();
+  const [subTab, setSubTab] = useState<'shifts' | 'dashboard' | 'stock' | 'loyalty'>('shifts');
+  const [refreshKey, setRefreshKey] = useState(0);
   const [openingCash, setOpeningCash] = useState<number>(500_000);
   const [countedCash, setCountedCash] = useState<number>(0);
   const [summary, setSummary] = useState<ShiftCashSummary | null>(null);
@@ -160,16 +171,64 @@ export function ShiftsOrdersScreen({
   const liveVariance = summary ? countedCash - summary.expectedCashVnd : 0;
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <h2 style={{ fontSize: '1.35rem' }}>{t.shifts.title}</h2>
-        {canExport && (
-          <button type="button" className="tap-btn" onClick={handleExportCsv}>
-            <Download size={18} />
-            <span>{t.shifts.exportCsvBtn}</span>
-          </button>
-        )}
-      </div>
+    <section style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Manager / Owner Segmented Tabs: Shifts | Dashboard (S4) | Stock & Recipes | Loyalty */}
+      {canExport && (
+        <div className="category-strip" role="tablist">
+          {(
+            [
+              ['shifts', t.dashboard.tabShifts],
+              ['dashboard', t.dashboard.tabOwner],
+              ['stock', t.dashboard.tabStock],
+              ['loyalty', t.dashboard.tabLoyalty],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={subTab === id}
+              className="cat-tab"
+              onClick={() => setSubTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {subTab === 'dashboard' && canExport ? (
+        <OwnerDashboardPanel storeId={store.id} refreshKey={refreshKey + recentOrders.length} />
+      ) : subTab === 'stock' && canExport ? (
+        <StockRecipesPanel
+          storeId={store.id}
+          items={items}
+          onMutated={(msg) => {
+            setRefreshKey((k) => k + 1);
+            onChanged(msg);
+          }}
+        />
+      ) : subTab === 'loyalty' && canExport ? (
+        <LoyaltyPanel
+          storeId={store.id}
+          user={user}
+          cats={cats}
+          onMutated={(msg) => {
+            setRefreshKey((k) => k + 1);
+            onChanged(msg);
+          }}
+        />
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <h2 style={{ fontSize: '1.35rem' }}>{t.shifts.title}</h2>
+            {canExport && (
+              <button type="button" className="tap-btn" onClick={handleExportCsv}>
+                <Download size={18} />
+                <span>{t.shifts.exportCsvBtn}</span>
+              </button>
+            )}
+          </div>
 
       {/* Shift Clock-In / Active Reconciliation Card */}
       {!activeShift ? (
@@ -605,6 +664,8 @@ export function ShiftsOrdersScreen({
             onChanged(t.cash.qrPaid);
           }}
         />
+      )}
+        </>
       )}
     </section>
   );

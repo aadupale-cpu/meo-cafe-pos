@@ -11,7 +11,9 @@ import {
   type Payment,
 } from '@meo/shared';
 import type { MeoCafeDatabase } from '../database.ts';
+import { awardLoyaltyForPaidOrder } from './loyaltyRepo.ts';
 import { enqueueOutbox } from './outbox.ts';
+import { deductStockForPaidOrder } from './stockRepo.ts';
 
 /**
  * Creates a pending QR transfer payment locally in Dexie (works 100% offline).
@@ -63,7 +65,7 @@ export async function applyAutoConfirmedQrPaymentLocal(
     confirmedAt?: string;
   },
 ): Promise<{ payment: Payment; order: Order | null }> {
-  return db.transaction('rw', [db.payments, db.orders, db.sync_outbox], async () => {
+  const result = await db.transaction('rw', [db.payments, db.orders, db.sync_outbox], async () => {
     const existing = await db.payments.get(params.paymentId);
     if (!existing) throw new Error(`Payment not found: ${params.paymentId}`);
 
@@ -92,6 +94,12 @@ export async function applyAutoConfirmedQrPaymentLocal(
 
     return { payment: updatedPayment, order: updatedOrder };
   });
+
+  if (result.order) {
+    await deductStockForPaidOrder(db, result.order.id);
+    await awardLoyaltyForPaidOrder(db, result.order.id);
+  }
+  return result;
 }
 
 /**
@@ -149,54 +157,64 @@ export async function manualConfirmQrPaymentLocal(
     throw new Error('Manual confirmation reason is required');
   }
 
-  return db.transaction('rw', [db.payments, db.orders, db.audit_logs, db.sync_outbox], async () => {
-    const existing = await db.payments.get(params.paymentId);
-    if (!existing) throw new Error(`Payment not found: ${params.paymentId}`);
+  const result = await db.transaction(
+    'rw',
+    [db.payments, db.orders, db.audit_logs, db.sync_outbox],
+    async () => {
+      const existing = await db.payments.get(params.paymentId);
+      if (!existing) throw new Error(`Payment not found: ${params.paymentId}`);
 
-    const now = nowUtcIso();
-    const updatedPayment = PaymentSchema.parse({
-      ...existing,
-      status: 'confirmed',
-      confirm_source: 'manual',
-      confirmed_by: params.managerId,
-      confirmed_at: now,
-      manual_reason: params.reason.trim(),
-      proof_photo_uri: params.proofPhotoUri ?? null,
-    });
-
-    const audit = AuditLogSchema.parse({
-      id: generateUlid(),
-      store_id: params.storeId,
-      user_id: params.managerId,
-      action: 'payment.manual_confirm',
-      entity: 'payment',
-      entity_id: existing.id,
-      before_json: JSON.stringify(existing),
-      after_json: JSON.stringify(updatedPayment),
-      reason: params.reason.trim(),
-      created_at: now,
-    });
-
-    await db.payments.put(updatedPayment);
-    await db.audit_logs.add(audit);
-    await enqueueOutbox(db, 'payment', updatedPayment.id, 'update', updatedPayment);
-    await enqueueOutbox(db, 'audit_log', audit.id, 'insert', audit);
-
-    const order = await db.orders.get(existing.order_id);
-    let updatedOrder: Order | null = null;
-    if (order && order.status === 'open') {
-      updatedOrder = OrderSchema.parse({
-        ...order,
-        status: 'paid',
-        closed_at: now,
-        updated_at: now,
+      const now = nowUtcIso();
+      const updatedPayment = PaymentSchema.parse({
+        ...existing,
+        status: 'confirmed',
+        confirm_source: 'manual',
+        confirmed_by: params.managerId,
+        confirmed_at: now,
+        manual_reason: params.reason.trim(),
+        proof_photo_uri: params.proofPhotoUri ?? null,
       });
-      await db.orders.put(updatedOrder);
-      await enqueueOutbox(db, 'order', updatedOrder.id, 'update', updatedOrder);
-    }
 
-    return { payment: updatedPayment, order: updatedOrder };
-  });
+      const audit = AuditLogSchema.parse({
+        id: generateUlid(),
+        store_id: params.storeId,
+        user_id: params.managerId,
+        action: 'payment.manual_confirm',
+        entity: 'payment',
+        entity_id: existing.id,
+        before_json: JSON.stringify(existing),
+        after_json: JSON.stringify(updatedPayment),
+        reason: params.reason.trim(),
+        created_at: now,
+      });
+
+      await db.payments.put(updatedPayment);
+      await db.audit_logs.add(audit);
+      await enqueueOutbox(db, 'payment', updatedPayment.id, 'update', updatedPayment);
+      await enqueueOutbox(db, 'audit_log', audit.id, 'insert', audit);
+
+      const order = await db.orders.get(existing.order_id);
+      let updatedOrder: Order | null = null;
+      if (order && order.status === 'open') {
+        updatedOrder = OrderSchema.parse({
+          ...order,
+          status: 'paid',
+          closed_at: now,
+          updated_at: now,
+        });
+        await db.orders.put(updatedOrder);
+        await enqueueOutbox(db, 'order', updatedOrder.id, 'update', updatedOrder);
+      }
+
+      return { payment: updatedPayment, order: updatedOrder };
+    },
+  );
+
+  if (result.order) {
+    await deductStockForPaidOrder(db, result.order.id);
+    await awardLoyaltyForPaidOrder(db, result.order.id);
+  }
+  return result;
 }
 
 export async function listLocalBankReviewItems(

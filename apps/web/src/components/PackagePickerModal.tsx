@@ -12,10 +12,12 @@ import {
   type WelfareSettings,
 } from '@meo/shared';
 import { db } from '../db/database.ts';
+import type { CustomerSummary } from '../db/repositories/loyaltyRepo.ts';
 import { startCompanionSession } from '../db/repositories/sessionRepo.ts';
 import type { CatWelfareSnapshot } from '../db/repositories/welfareRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { CatGachaModal } from './CatGachaModal.tsx';
+import { CustomerLookupBar } from './CustomerLookupBar.tsx';
 
 interface PackagePickerModalProps {
   store: Store;
@@ -63,6 +65,7 @@ export function PackagePickerModal({
   const [selectedCatId, setSelectedCatId] = useState<string | null>(initialCatId);
   const [wasGacha, setWasGacha] = useState<boolean>(initialWasGacha);
   const [treatQty, setTreatQty] = useState<number>(0);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
   const [showGacha, setShowGacha] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,6 +99,7 @@ export function PackagePickerModal({
         storeId: store.id,
         tableId: selectedTableId || null,
         shiftId: activeShift?.id ?? null,
+        customerId: selectedCustomer?.customer.id ?? null,
         userId: user.id,
         packageItem: selectedPkg,
         bundledDrinkItem: selectedPkg.includes_drink ? selectedDrink : null,
@@ -134,6 +138,22 @@ export function PackagePickerModal({
             <X size={18} />
           </button>
         </div>
+
+        {/* Optional Opt-In Customer Lookup (shows favorite cat at session start!) */}
+        <CustomerLookupBar
+          storeId={store.id}
+          cats={catSnapshots.map((s) => s.cat)}
+          selectedCustomer={selectedCustomer}
+          onSelectCustomer={(cust) => {
+            setSelectedCustomer(cust);
+            if (cust?.favoriteCatIds[0] && !selectedCatId) {
+              const favEligible = eligibleCats.find((s) => s.cat.id === cust.favoriteCatIds[0]);
+              if (favEligible) {
+                setSelectedCatId(favEligible.cat.id);
+              }
+            }
+          }}
+        />
 
         {/* Table Picker */}
         <label className="field-label">

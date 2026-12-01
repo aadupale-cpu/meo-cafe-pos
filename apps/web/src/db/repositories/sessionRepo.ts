@@ -150,6 +150,7 @@ export interface StartCompanionSessionInput {
   storeId: string;
   tableId?: string | null;
   shiftId?: string | null;
+  customerId?: string | null;
   userId: string;
   packageItem: MenuItem;
   bundledDrinkItem?: MenuItem | null;
@@ -291,7 +292,7 @@ export async function startCompanionSession(
     store_id: input.storeId,
     table_id: input.tableId ?? null,
     shift_id: input.shiftId ?? null,
-    customer_id: null,
+    customer_id: input.customerId ?? null,
     opened_by: input.userId,
     status: 'open',
     opened_at: now,

@@ -12,7 +12,9 @@ import {
   type Payment,
 } from '@meo/shared';
 import type { MeoCafeDatabase } from '../database.ts';
+import { awardLoyaltyForPaidOrder } from './loyaltyRepo.ts';
 import { enqueueOutbox } from './outbox.ts';
+import { deductStockForPaidOrder } from './stockRepo.ts';
 
 export interface NewOrderLineInput {
   item_id: string;
@@ -224,7 +226,7 @@ export async function recordCashPayment(
     tenderedVnd: number;
   },
 ): Promise<{ order: Order; payment: Payment }> {
-  return db.transaction('rw', [db.orders, db.payments, db.sync_outbox], async () => {
+  const result = await db.transaction('rw', [db.orders, db.payments, db.sync_outbox], async () => {
     const existing = await db.orders.get(params.orderId);
     if (!existing) {
       throw new Error(`Order not found: ${params.orderId}`);
@@ -269,6 +271,12 @@ export async function recordCashPayment(
 
     return { order: updatedOrder, payment };
   });
+
+  // Phase 4: automatically deduct recipe stock & award opt-in loyalty points/stamps
+  await deductStockForPaidOrder(db, result.order.id);
+  await awardLoyaltyForPaidOrder(db, result.order.id);
+
+  return result;
 }
 
 export interface OrderWithDetails {

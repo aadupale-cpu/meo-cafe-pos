@@ -58,6 +58,7 @@ export async function seedDatabaseIfEmpty(
       db.cat_health_records,
       db.ingredients,
       db.recipe_lines,
+      db.stock_movements,
       db.settings,
     ],
     async () => {
@@ -89,6 +90,21 @@ export async function seedDatabaseIfEmpty(
       await db.cat_health_records.bulkAdd(bundle.healthRecords);
       await db.ingredients.bulkAdd(bundle.ingredients);
       await db.recipe_lines.bulkAdd(bundle.recipeLines);
+
+      // Seed opening inventory stock via append-only purchase movements
+      const openingStock = bundle.ingredients.map((ing) => ({
+        id: generateUlid(),
+        ingredient_id: ing.id,
+        qty_delta: Math.round(ing.reorder_level * 2.5),
+        unit_cost_vnd: ing.cost_per_unit_vnd,
+        reason: 'purchase' as const,
+        ref_id: null,
+        created_at: now,
+      }));
+      if (openingStock.length > 0) {
+        await db.stock_movements.bulkAdd(openingStock);
+      }
+
       await db.settings.bulkAdd(bundle.settings);
     },
   );
