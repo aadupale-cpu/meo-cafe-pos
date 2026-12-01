@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ImagePlus, Plus, RotateCcw, Save } from 'lucide-react';
+import { CheckCircle2, Copy, ImagePlus, Plus, QrCode, RotateCcw, Save, Wifi } from 'lucide-react';
 import {
+  VIETNAM_BANKS,
   formatVnd,
   generateUlid,
   nowUtcIso,
@@ -10,11 +11,13 @@ import {
   type SecuritySettings,
   type Store,
   type User,
+  type WebhookProvider,
 } from '@meo/shared';
 import { db } from '../db/database.ts';
 import { upsertMenuItem, upsertSetting, upsertStore } from '../db/repositories/catalogRepo.ts';
 import { resetToDemoTemplate } from '../db/seed.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { checkServerHealth, getApiBaseUrl, setApiBaseUrl } from '../utils/apiClient.ts';
 import { compressImageFile } from '../utils/imageCompress.ts';
 
 interface CustomizeScreenProps {
@@ -46,8 +49,51 @@ export function CustomizeScreen({
   // Security idle timeout
   const [idleMin, setIdleMin] = useState<number>(securitySettings.idle_signout_min);
 
+  // VietQR & Webhook Setup Wizard state
+  const [bankBin, setBankBin] = useState(store.bank_bin || '970422');
+  const [bankAccountNo, setBankAccountNo] = useState(store.bank_account_no || '');
+  const [bankAccountName, setBankAccountName] = useState(store.bank_account_name || '');
+  const [webhookProvider, setWebhookProvider] = useState<WebhookProvider>(
+    store.webhook_provider || 'demo',
+  );
+  const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
+  const [pingStatus, setPingStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
+
   // Item editor state
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+
+  const webhookEndpointUrl = `${apiUrl.replace(/\/+$/, '')}/webhooks/bank`;
+
+  const handleSaveBankWebhook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwner) return;
+    setApiBaseUrl(apiUrl);
+    await upsertStore(db, {
+      ...store,
+      bank_bin: bankBin.trim(),
+      bank_account_no: bankAccountNo.trim(),
+      bank_account_name: bankAccountName.trim().toUpperCase(),
+      webhook_provider: webhookProvider,
+      webhook_setup_complete: webhookProvider !== 'demo' && Boolean(bankAccountNo.trim()),
+      is_demo: webhookProvider === 'demo' ? store.is_demo : false,
+    });
+    onSaved(t.customize.savedToast);
+  };
+
+  const handleTestServer = async () => {
+    setApiBaseUrl(apiUrl);
+    const res = await checkServerHealth(apiUrl.replace(/\/+$/, ''));
+    setPingStatus(res?.ok ? 'ok' : 'fail');
+  };
+
+  const handleCopyWebhookUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(webhookEndpointUrl);
+      onSaved(t.webhookWizard.copiedToast);
+    } catch {
+      onSaved(webhookEndpointUrl);
+    }
+  };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -252,6 +298,152 @@ export function CustomizeScreen({
           </div>
         </div>
       </div>
+
+      {/* Guided Client VietQR & Bank Webhook Setup Wizard */}
+      <form
+        className="paper-card"
+        style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}
+        onSubmit={handleSaveBankWebhook}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <QrCode size={20} color="var(--wash-lavender-ink)" />
+          <h3 style={{ fontSize: '1.1rem' }}>{t.webhookWizard.title}</h3>
+        </div>
+        <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--ink-secondary)' }}>
+          {t.webhookWizard.subtitle}
+        </p>
+
+        <div className="form-row-2">
+          <label className="field-label">
+            <span>{t.webhookWizard.bankLabel}</span>
+            <select
+              className="field-select"
+              disabled={!isOwner}
+              value={bankBin}
+              onChange={(e) => setBankBin(e.target.value)}
+            >
+              {VIETNAM_BANKS.map((bank) => (
+                <option key={bank.bin} value={bank.bin}>
+                  {bank.shortName} ({bank.bin})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field-label">
+            <span>{t.webhookWizard.accountNoLabel}</span>
+            <input
+              type="text"
+              className="field-input tabular-nums"
+              disabled={!isOwner}
+              value={bankAccountNo}
+              onChange={(e) => setBankAccountNo(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <div className="form-row-2">
+          <label className="field-label">
+            <span>{t.webhookWizard.accountNameLabel}</span>
+            <input
+              type="text"
+              className="field-input"
+              disabled={!isOwner}
+              value={bankAccountName}
+              onChange={(e) => setBankAccountName(e.target.value.toUpperCase())}
+            />
+          </label>
+
+          <label className="field-label">
+            <span>{t.webhookWizard.providerLabel}</span>
+            <select
+              className="field-select"
+              disabled={!isOwner}
+              value={webhookProvider}
+              onChange={(e) => setWebhookProvider(e.target.value as WebhookProvider)}
+            >
+              <option value="demo">{t.webhookWizard.providerDemo}</option>
+              <option value="sepay">{t.webhookWizard.providerSepay}</option>
+              <option value="custom">{t.webhookWizard.providerCustom}</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="form-row-2">
+          <label className="field-label">
+            <span>{t.webhookWizard.apiUrlLabel}</span>
+            <input
+              type="url"
+              className="field-input"
+              disabled={!isOwner}
+              value={apiUrl}
+              onChange={(e) => setApiUrl(e.target.value)}
+              placeholder="https://pos-api.yourcafe.vn"
+            />
+          </label>
+
+          <div className="field-label">
+            <span>{t.webhookWizard.webhookEndpointLabel}</span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                type="text"
+                readOnly
+                className="field-input"
+                value={webhookEndpointUrl}
+                style={{ fontSize: '0.8rem' }}
+              />
+              <button
+                type="button"
+                className="tap-btn"
+                style={{ padding: '8px 12px', fontSize: '0.78rem', flexShrink: 0 }}
+                onClick={() => void handleCopyWebhookUrl()}
+              >
+                <Copy size={15} />
+                <span>{t.webhookWizard.copyBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Guided 4-Step Setup Instructions */}
+        <div
+          style={{
+            padding: '12px 14px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--paper-canvas)',
+            border: '1px solid var(--paper-border)',
+            fontSize: '0.8rem',
+            color: 'var(--ink-secondary)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+          }}
+        >
+          <strong style={{ color: 'var(--ink-primary)' }}>{t.webhookWizard.stepsTitle}</strong>
+          <span>{t.webhookWizard.step1}</span>
+          <span>{t.webhookWizard.step2}</span>
+          <span>{t.webhookWizard.step3}</span>
+          <span>{t.webhookWizard.step4}</span>
+        </div>
+
+        {pingStatus !== 'idle' && (
+          <div className={`wash-pill ${pingStatus === 'ok' ? 'wash-matcha' : 'wash-peach'}`}>
+            {pingStatus === 'ok' ? <CheckCircle2 size={15} /> : <Wifi size={15} />}
+            <span>{pingStatus === 'ok' ? t.webhookWizard.testOk : t.webhookWizard.testFail}</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <button type="submit" className="tap-btn tap-btn-primary" disabled={!isOwner}>
+            <Save size={16} />
+            <span>{t.webhookWizard.saveBankBtn}</span>
+          </button>
+          <button type="button" className="tap-btn" onClick={() => void handleTestServer()}>
+            <Wifi size={16} />
+            <span>{t.webhookWizard.testBtn}</span>
+          </button>
+        </div>
+      </form>
 
       {/* Menu & Pricing Catalog Editor */}
       <div className="paper-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>

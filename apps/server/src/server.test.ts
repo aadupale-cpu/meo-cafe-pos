@@ -10,7 +10,7 @@ describe('@meo/server Phase 1A scaffold', () => {
       const body = res.json();
       expect(body.ok).toBe(true);
       expect(body.dbEngine).toBe('sqlite');
-      expect(body.phase).toBe('1A');
+      expect(body.phase).toBe('1C');
     } finally {
       await app.close();
     }

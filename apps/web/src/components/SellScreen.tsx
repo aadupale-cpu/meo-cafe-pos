@@ -86,6 +86,7 @@ export function SellScreen({
 
   const [modifierTarget, setModifierTarget] = useState<MenuItem | null>(null);
   const [showCashModal, setShowCashModal] = useState(false);
+  const [pendingCheckoutOrderId, setPendingCheckoutOrderId] = useState<string | null>(null);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [showMobileTicket, setShowMobileTicket] = useState(false);
 
@@ -188,8 +189,8 @@ export function SellScreen({
     onOrderCompleted(`${t.sell.savedOrderToast} (${tableLabel})`);
   };
 
-  const handleConfirmCash = async (tenderedVnd: number) => {
-    if (cart.length === 0) return;
+  const ensureOpenOrderForCheckout = async (): Promise<string> => {
+    if (pendingCheckoutOrderId) return pendingCheckoutOrderId;
     const { order } = await createOrderWithLines(db, {
       store_id: store.id,
       table_id: selectedTableId,
@@ -201,15 +202,23 @@ export function SellScreen({
       discount_reason: discount?.reason ?? null,
       discount_approved_by: discount?.approvedBy ?? null,
     });
+    setPendingCheckoutOrderId(order.id);
+    return order.id;
+  };
+
+  const handleConfirmCash = async (tenderedVnd: number) => {
+    if (cart.length === 0 && !pendingCheckoutOrderId) return;
+    const orderId = await ensureOpenOrderForCheckout();
 
     const { payment } = await recordCashPayment(db, {
-      orderId: order.id,
+      orderId,
       shiftId: activeShift?.id ?? null,
       userId: user.id,
       tenderedVnd,
     });
 
     setShowCashModal(false);
+    setPendingCheckoutOrderId(null);
     clearCart();
     const changeNote =
       (payment.change_vnd ?? 0) > 0
@@ -664,13 +673,29 @@ export function SellScreen({
         />
       )}
 
-      {/* Cash Payment Modal */}
+      {/* Unified Cash & VietQR Payment Modal */}
       {showCashModal && (
         <CashPaymentModal
+          store={store}
           totalVnd={totalVnd}
           tableLabel={tableLabel}
-          onClose={() => setShowCashModal(false)}
+          shiftId={activeShift?.id ?? null}
+          onEnsureOpenOrder={ensureOpenOrderForCheckout}
+          onClose={() => {
+            setShowCashModal(false);
+            if (pendingCheckoutOrderId) {
+              setPendingCheckoutOrderId(null);
+              clearCart();
+              onOrderCompleted(`${t.sell.savedOrderToast} (${tableLabel})`);
+            }
+          }}
           onConfirmCash={handleConfirmCash}
+          onQrPaymentConfirmed={(msg) => {
+            setShowCashModal(false);
+            setPendingCheckoutOrderId(null);
+            clearCart();
+            onOrderCompleted(msg);
+          }}
         />
       )}
     </div>

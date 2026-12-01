@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Clock, Download, PlayCircle, StopCircle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Clock, Download, PlayCircle, ShieldCheck, StopCircle, Trash2 } from 'lucide-react';
 import {
   formatStoreDateTime,
   formatVnd,
+  type BankEvent,
   type DiningTable,
+  type Payment,
   type Shift,
   type Store,
   type User,
 } from '@meo/shared';
 import { db } from '../db/database.ts';
 import { voidOrder, type OrderWithDetails } from '../db/repositories/orderRepo.ts';
+import {
+  listLocalBankReviewItems,
+  manualConfirmQrPaymentLocal,
+} from '../db/repositories/paymentRepo.ts';
 import {
   closeShift,
   computeShiftCashSummary,
@@ -18,6 +24,10 @@ import {
   type ShiftCashSummary,
 } from '../db/repositories/shiftRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import {
+  fetchServerBankReview,
+  notifyServerManualConfirm,
+} from '../utils/apiClient.ts';
 import { exportStoreOrdersCsv, triggerCsvDownload } from '../utils/csvExport.ts';
 import { ManagerPinModal } from './ManagerPinModal.tsx';
 
@@ -51,10 +61,42 @@ export function ShiftsOrdersScreen({
   const [pettyAmount, setPettyAmount] = useState<number>(20_000);
   const [pettyReason, setPettyReason] = useState('');
   const [voidTarget, setVoidTarget] = useState<OrderWithDetails | null>(null);
+  const [reviewEvents, setReviewEvents] = useState<BankEvent[]>([]);
+  const [reviewPayments, setReviewPayments] = useState<Payment[]>([]);
+  const [manualConfirmPayment, setManualConfirmPayment] = useState<Payment | null>(null);
 
   const canExport = user.role === 'manager' || user.role === 'owner';
   const userMap = new Map(users.map((u) => [u.id, u.display_name]));
   const tableMap = new Map(tables.map((tb) => [tb.id, tb.label]));
+
+  useEffect(() => {
+    if (!canExport) return;
+    let active = true;
+    (async () => {
+      const [localReview, serverReview] = await Promise.all([
+        listLocalBankReviewItems(db),
+        fetchServerBankReview(),
+      ]);
+      if (!active) return;
+
+      const eventMap = new Map<string, BankEvent>();
+      for (const ev of localReview.bankEvents) eventMap.set(ev.id, ev);
+      for (const ev of serverReview?.bankEvents ?? []) eventMap.set(ev.id, ev);
+      setReviewEvents(
+        Array.from(eventMap.values()).sort((a, b) => b.received_at.localeCompare(a.received_at)),
+      );
+
+      const payMap = new Map<string, Payment>();
+      for (const p of localReview.needsReviewPayments) payMap.set(p.id, p);
+      for (const p of serverReview?.payments ?? []) payMap.set(p.id, p);
+      setReviewPayments(
+        Array.from(payMap.values()).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, [canExport, recentOrders]);
 
   useEffect(() => {
     let active = true;
@@ -313,6 +355,96 @@ export function ShiftsOrdersScreen({
         </div>
       )}
 
+      {/* Manager Bank Review Queue (Unmatched & Amount Mismatch) */}
+      {canExport && (
+        <div className="paper-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertTriangle size={18} color="var(--wash-peach-ink)" />
+            <h3 style={{ fontSize: '1.08rem' }}>
+              {t.bankReview.title} ({reviewPayments.length + reviewEvents.length})
+            </h3>
+          </div>
+
+          {reviewPayments.length === 0 && reviewEvents.length === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+              {t.bankReview.empty}
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {reviewPayments.map((pay) => (
+                <div
+                  key={pay.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--wash-rose-bg)',
+                    border: '1px solid var(--wash-rose-border)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ fontSize: '0.82rem' }}>
+                    <span className="wash-pill wash-rose" style={{ marginRight: '8px', padding: '2px 8px' }}>
+                      {pay.status === 'needs_review'
+                        ? t.bankReview.statusNeedsReview
+                        : t.bankReview.statusPending}
+                    </span>
+                    <strong className="tabular-nums">{pay.memo_code ?? pay.id.slice(-6)}</strong> ·{' '}
+                    <span className="tabular-nums">{formatVnd(pay.amount_vnd, locale)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="tap-btn tap-btn-primary"
+                    style={{ minHeight: '40px', padding: '6px 12px', fontSize: '0.78rem' }}
+                    onClick={() => setManualConfirmPayment(pay)}
+                  >
+                    <ShieldCheck size={15} />
+                    <span>{t.bankReview.manualConfirmAction}</span>
+                  </button>
+                </div>
+              ))}
+
+              {reviewEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--paper-canvas)',
+                    border: '1px solid var(--paper-border)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  <div>
+                    <span
+                      className={`wash-pill ${
+                        ev.match_status === 'amount_mismatch' ? 'wash-rose' : 'wash-peach'
+                      }`}
+                      style={{ marginRight: '8px', padding: '2px 8px', fontSize: '0.72rem' }}
+                    >
+                      {ev.match_status === 'amount_mismatch'
+                        ? t.bankReview.statusMismatch
+                        : t.bankReview.statusUnmatched}
+                    </span>
+                    <strong>{ev.memo_raw || '—'}</strong>
+                  </div>
+                  <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                    {formatVnd(ev.amount_vnd, locale)} · {formatStoreDateTime(ev.received_at, locale)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Recent Orders */}
       <div className="paper-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <h3 style={{ fontSize: '1.1rem' }}>{t.shifts.ordersHeading}</h3>
@@ -446,6 +578,31 @@ export function ShiftsOrdersScreen({
             });
             setVoidTarget(null);
             onChanged(`${t.shifts.statusVoid}: ${reason}`);
+          }}
+        />
+      )}
+
+      {manualConfirmPayment && (
+        <ManagerPinModal
+          mode="manual_confirm"
+          storeId={store.id}
+          onClose={() => setManualConfirmPayment(null)}
+          onAuthorized={async ({ manager, reason, proofPhotoUri }) => {
+            await manualConfirmQrPaymentLocal(db, {
+              paymentId: manualConfirmPayment.id,
+              storeId: store.id,
+              managerId: manager.id,
+              reason,
+              proofPhotoUri,
+            });
+            await notifyServerManualConfirm({
+              paymentId: manualConfirmPayment.id,
+              confirmedBy: manager.id,
+              reason,
+              proofPhotoUri,
+            });
+            setManualConfirmPayment(null);
+            onChanged(t.cash.qrPaid);
           }}
         />
       )}

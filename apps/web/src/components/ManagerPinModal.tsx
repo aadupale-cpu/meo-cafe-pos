@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ShieldAlert, X } from 'lucide-react';
+import { ImagePlus, ShieldAlert, X } from 'lucide-react';
 import { formatVnd, type User } from '@meo/shared';
 import { db } from '../db/database.ts';
 import { verifyManagerPin } from '../db/repositories/authRepo.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+import { compressImageFile } from '../utils/imageCompress.ts';
 
 interface ManagerPinModalProps {
-  mode: 'void' | 'discount';
+  mode: 'void' | 'discount' | 'manual_confirm';
   storeId: string;
   subtotalVnd?: number;
   onClose: () => void;
@@ -15,6 +16,7 @@ interface ManagerPinModalProps {
     reason: string;
     discountVnd?: number;
     discountType?: 'fixed' | 'percent';
+    proofPhotoUri?: string | null;
   }) => Promise<void> | void;
 }
 
@@ -30,18 +32,40 @@ export function ManagerPinModal({
   const [reason, setReason] = useState('');
   const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('percent');
   const [discountInput, setDiscountInput] = useState<number>(10);
+  const [proofPhotoUri, setProofPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const quickReasons =
-    mode === 'void' ? t.managerGate.quickReasonsVoid : t.managerGate.quickReasonsDiscount;
+    mode === 'void'
+      ? t.managerGate.quickReasonsVoid
+      : mode === 'discount'
+        ? t.managerGate.quickReasonsDiscount
+        : t.cash.quickReasonsManual;
+
+  const title =
+    mode === 'void'
+      ? t.managerGate.voidTitle
+      : mode === 'discount'
+        ? t.managerGate.discountTitle
+        : t.cash.manualConfirmTitle;
 
   const computedDiscountVnd =
     mode === 'discount'
       ? discountType === 'percent'
-        ? Math.min(subtotalVnd, Math.round((subtotalVnd * Math.max(0, Math.min(100, discountInput))) / 100))
+        ? Math.min(
+            subtotalVnd,
+            Math.round((subtotalVnd * Math.max(0, Math.min(100, discountInput))) / 100),
+          )
         : Math.min(subtotalVnd, Math.max(0, Math.trunc(discountInput)))
       : 0;
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const compressed = await compressImageFile(file, 800, 0.8);
+    setProofPhotoUri(compressed);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +87,7 @@ export function ManagerPinModal({
         reason: reason.trim(),
         discountVnd: mode === 'discount' ? computedDiscountVnd : undefined,
         discountType: mode === 'discount' ? discountType : undefined,
+        proofPhotoUri: mode === 'manual_confirm' ? proofPhotoUri : undefined,
       });
     } finally {
       setBusy(false);
@@ -75,9 +100,7 @@ export function ManagerPinModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldAlert size={20} color="var(--wash-rose-ink)" />
-            <h2 style={{ fontSize: '1.12rem' }}>
-              {mode === 'void' ? t.managerGate.voidTitle : t.managerGate.discountTitle}
-            </h2>
+            <h2 style={{ fontSize: '1.1rem' }}>{title}</h2>
           </div>
           <button type="button" className="qty-btn" aria-label={t.sell.cancel} onClick={onClose}>
             <X size={18} />
@@ -166,6 +189,30 @@ export function ManagerPinModal({
             placeholder={t.managerGate.reasonPlaceholder}
           />
         </div>
+
+        {/* Optional proof photo for manual bank confirmation */}
+        {mode === 'manual_confirm' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label className="tap-btn" style={{ fontSize: '0.82rem', cursor: 'pointer' }}>
+              <ImagePlus size={16} />
+              <span>{t.cash.uploadProof}</span>
+              <input type="file" accept="image/*" hidden onChange={handlePhotoUpload} />
+            </label>
+            {proofPhotoUri && (
+              <img
+                src={proofPhotoUri}
+                alt="Proof"
+                style={{
+                  width: '100%',
+                  maxHeight: '140px',
+                  objectFit: 'cover',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--paper-border)',
+                }}
+              />
+            )}
+          </div>
+        )}
 
         <label className="field-label">
           <span>{t.managerGate.managerPinLabel}</span>

@@ -155,10 +155,13 @@ export function TablesScreen({
 
       {payingOrder && (
         <CashPaymentModal
+          store={store}
           totalVnd={payingOrder.order.total_vnd}
           tableLabel={
             tables.find((tb) => tb.id === payingOrder.order.table_id)?.label ?? t.sell.takeaway
           }
+          shiftId={activeShift?.id ?? null}
+          onEnsureOpenOrder={async () => payingOrder.order.id}
           onClose={() => setPayingOrder(null)}
           onConfirmCash={async (tenderedVnd) => {
             const { payment } = await recordCashPayment(db, {
@@ -173,6 +176,10 @@ export function TablesScreen({
                 ? ` · ${t.sell.changeDueLabel}: ${formatVnd(payment.change_vnd ?? 0, locale)}`
                 : '';
             onOrdersMutated(`${t.sell.paidSuccess}${changeMsg}`);
+          }}
+          onQrPaymentConfirmed={(msg) => {
+            setPayingOrder(null);
+            onOrdersMutated(msg);
           }}
         />
       )}
