@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Cat as CatIcon,
   CheckCircle2,
   ClipboardList,
   Coffee,
   Grid2X2,
+  HeartPulse,
   LogOut,
   Sliders,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import {
+  DEFAULT_CAT_TIERS,
   DEFAULT_SECURITY_SETTINGS,
+  DEFAULT_WELFARE_SETTINGS,
+  type Cat,
+  type CatShift,
+  type CatTierMeta,
   type DiningTable,
   type MenuCategory,
   type MenuItem,
@@ -21,12 +28,15 @@ import {
   type Shift,
   type Store,
   type User,
+  type WelfareSettings,
 } from '@meo/shared';
+import { CatsScreen } from './components/CatsScreen.tsx';
 import { CustomizeScreen } from './components/CustomizeScreen.tsx';
 import { PinSignInScreen } from './components/PinSignInScreen.tsx';
 import { SellScreen } from './components/SellScreen.tsx';
 import { ShiftsOrdersScreen } from './components/ShiftsOrdersScreen.tsx';
 import { TablesScreen } from './components/TablesScreen.tsx';
+import { WelfareScreen } from './components/WelfareScreen.tsx';
 import { db } from './db/database.ts';
 import { getSecuritySettings } from './db/repositories/authRepo.ts';
 import {
@@ -34,10 +44,14 @@ import {
   type OrderWithDetails,
 } from './db/repositories/orderRepo.ts';
 import { getOpenShift, listRecentShifts } from './db/repositories/shiftRepo.ts';
+import {
+  loadStoreWelfareSnapshots,
+  type CatWelfareSnapshot,
+} from './db/repositories/welfareRepo.ts';
 import { seedDatabaseIfEmpty } from './db/seed.ts';
 import { useI18n } from './i18n/I18nContext.tsx';
 
-type NavTab = 'sell' | 'tables' | 'shifts' | 'customize';
+type NavTab = 'sell' | 'tables' | 'cats' | 'welfare' | 'shifts' | 'customize';
 
 interface LoadedData {
   ready: boolean;
@@ -54,6 +68,10 @@ interface LoadedData {
   recentShifts: Shift[];
   recentOrders: OrderWithDetails[];
   security: SecuritySettings;
+  welfareSettings: WelfareSettings;
+  tierConfigs: CatTierMeta[];
+  catSnapshots: CatWelfareSnapshot[];
+  todayCatShifts: CatShift[];
 }
 
 export function App() {
@@ -63,6 +81,7 @@ export function App() {
   const [idleSignedOut, setIdleSignedOut] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('sell');
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [selectedCompanionCat, setSelectedCompanionCat] = useState<Cat | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [data, setData] = useState<LoadedData>({
@@ -80,6 +99,10 @@ export function App() {
     recentShifts: [],
     recentOrders: [],
     security: DEFAULT_SECURITY_SETTINGS,
+    welfareSettings: DEFAULT_WELFARE_SETTINGS,
+    tierConfigs: DEFAULT_CAT_TIERS,
+    catSnapshots: [],
+    todayCatShifts: [],
   });
 
   const showToast = useCallback((message: string) => {
@@ -109,6 +132,7 @@ export function App() {
       recentShifts,
       recentOrders,
       security,
+      welfareBundle,
     ] = await Promise.all([
       db.users.where('store_id').equals(store.id).toArray(),
       db.dining_tables.where('store_id').equals(store.id).toArray(),
@@ -121,6 +145,7 @@ export function App() {
       listRecentShifts(db, store.id),
       listRecentOrdersWithDetails(db, store.id),
       getSecuritySettings(db, store.id),
+      loadStoreWelfareSnapshots(db, store.id),
     ]);
 
     setData({
@@ -138,12 +163,25 @@ export function App() {
       recentShifts,
       recentOrders,
       security,
+      welfareSettings: welfareBundle.settings,
+      tierConfigs: welfareBundle.tierConfigs,
+      catSnapshots: welfareBundle.snapshots,
+      todayCatShifts: welfareBundle.todayShifts,
     });
   }, []);
 
   useEffect(() => {
     void reloadLocalData();
   }, [reloadLocalData]);
+
+  // Refresh welfare timestamp-derived snapshots every 15s while signed in
+  useEffect(() => {
+    if (!currentUser) return;
+    const id = window.setInterval(() => {
+      void reloadLocalData();
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [currentUser, reloadLocalData]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -211,6 +249,7 @@ export function App() {
 
   const canViewCustomize = currentUser.role === 'owner' || currentUser.role === 'manager';
   const openOrders = data.recentOrders.filter((o) => o.order.status === 'open');
+  const welfareAlertCount = data.catSnapshots.reduce((sum, s) => sum + s.alerts.length, 0);
 
   return (
     <div className="pos-layout">
@@ -222,7 +261,7 @@ export function App() {
         </div>
       )}
 
-      {/* Role-Aware Responsive Navigation (Bottom bar on phone, left rail on tablet/desktop) */}
+      {/* Role-Aware Responsive Navigation */}
       <nav className="pos-nav" aria-label="Main navigation">
         <div className="pos-nav-brand">
           <img
@@ -261,6 +300,29 @@ export function App() {
           <span>
             {t.nav.tables}
             {openOrders.length > 0 ? ` (${openOrders.length})` : ''}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="pos-nav-btn"
+          aria-current={activeTab === 'cats' ? 'page' : undefined}
+          onClick={() => setActiveTab('cats')}
+        >
+          <CatIcon size={20} />
+          <span>{t.nav.cats}</span>
+        </button>
+
+        <button
+          type="button"
+          className="pos-nav-btn"
+          aria-current={activeTab === 'welfare' ? 'page' : undefined}
+          onClick={() => setActiveTab('welfare')}
+        >
+          <HeartPulse size={20} />
+          <span>
+            {t.nav.welfare}
+            {welfareAlertCount > 0 ? ` (${welfareAlertCount})` : ''}
           </span>
         </button>
 
@@ -337,8 +399,11 @@ export function App() {
               itemModifierLinks={data.itemModifierLinks}
               tables={data.tables}
               selectedTableId={selectedTableId}
+              selectedCompanionCat={selectedCompanionCat}
+              onClearCompanionCat={() => setSelectedCompanionCat(null)}
               onSelectTable={setSelectedTableId}
               onOrderCompleted={async (msg) => {
+                setSelectedCompanionCat(null);
                 await reloadLocalData();
                 showToast(msg);
               }}
@@ -357,6 +422,41 @@ export function App() {
                 setActiveTab('sell');
               }}
               onOrdersMutated={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+            />
+          )}
+
+          {activeTab === 'cats' && (
+            <CatsScreen
+              storeId={data.store.id}
+              user={currentUser}
+              snapshots={data.catSnapshots}
+              todayShifts={data.todayCatShifts}
+              welfareSettings={data.welfareSettings}
+              tierConfigs={data.tierConfigs}
+              onMutated={async (msg) => {
+                await reloadLocalData();
+                showToast(msg);
+              }}
+              onPickCatForSell={(cat) => {
+                setSelectedCompanionCat(cat);
+                setActiveTab('sell');
+                showToast(`${t.cats.matchedBanner} ${cat.name}`);
+              }}
+            />
+          )}
+
+          {activeTab === 'welfare' && (
+            <WelfareScreen
+              storeId={data.store.id}
+              user={currentUser}
+              snapshots={data.catSnapshots}
+              todayShifts={data.todayCatShifts}
+              welfareSettings={data.welfareSettings}
+              tierConfigs={data.tierConfigs}
+              onMutated={async (msg) => {
                 await reloadLocalData();
                 showToast(msg);
               }}

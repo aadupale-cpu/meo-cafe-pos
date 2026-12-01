@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   formatVnd,
+  type Cat,
   type DiningTable,
   type MenuCategory,
   type MenuItem,
@@ -51,6 +52,8 @@ interface SellScreenProps {
   itemModifierLinks: Array<{ item_id: string; group_id: string }>;
   tables: DiningTable[];
   selectedTableId: string | null;
+  selectedCompanionCat?: Cat | null;
+  onClearCompanionCat?: () => void;
   onSelectTable: (tableId: string | null) => void;
   onOrderCompleted: (message: string) => void;
 }
@@ -66,6 +69,8 @@ export function SellScreen({
   itemModifierLinks,
   tables,
   selectedTableId,
+  selectedCompanionCat,
+  onClearCompanionCat,
   onSelectTable,
   onOrderCompleted,
 }: SellScreenProps) {
@@ -405,6 +410,43 @@ export function SellScreen({
     <div className="sell-split">
       {/* Left: Table selector + Category Tabs + 2-col Menu Grid */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingBottom: '76px' }}>
+        {selectedCompanionCat && (
+          <div
+            className="paper-card"
+            style={{
+              padding: '10px 14px',
+              background: 'var(--wash-lavender-bg)',
+              borderColor: 'var(--wash-lavender-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <img
+                src={selectedCompanionCat.photo_uri ?? '/art/mascot-coffee-cat.jpg'}
+                alt={selectedCompanionCat.name}
+                className="watercolor-art"
+                style={{ width: '40px', height: '40px', borderRadius: '50%' }}
+              />
+              <span style={{ fontSize: '0.86rem', color: 'var(--wash-lavender-ink)' }}>
+                {t.cats.matchedBanner} <strong>{selectedCompanionCat.name}</strong>
+              </span>
+            </div>
+            {onClearCompanionCat && (
+              <button
+                type="button"
+                className="wash-pill wash-rose"
+                style={{ cursor: 'pointer', minHeight: '36px' }}
+                onClick={onClearCompanionCat}
+              >
+                {t.cats.clearMatched}
+              </button>
+            )}
+          </div>
+        )}
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
           <select
             aria-label={t.tables.title}
