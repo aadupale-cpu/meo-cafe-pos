@@ -356,9 +356,14 @@ export function App() {
             <strong className="font-display" style={{ fontSize: '1.05rem' }}>
               {data.store.name}
             </strong>
-            <span className={`wash-pill ${data.activeShift ? 'wash-matcha' : 'wash-peach'}`}>
+            <button
+              type="button"
+              className={`wash-pill ${data.activeShift ? 'wash-matcha' : 'wash-peach'}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => setActiveTab('shifts')}
+            >
               {data.activeShift ? t.app.shiftOpenBadge : t.app.noShiftBadge}
-            </span>
+            </button>
             <span className={`wash-pill ${online ? 'wash-espresso' : 'wash-lavender'}`}>
               {online ? <Wifi size={13} /> : <WifiOff size={13} />}
               {online ? t.app.onlineMode : t.app.offlineMode}
