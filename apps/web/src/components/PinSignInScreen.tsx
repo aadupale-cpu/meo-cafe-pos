@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Delete, Lock } from 'lucide-react';
-import type { Store, User } from '@meo/shared';
+import { Delete, KeyRound, Lock } from 'lucide-react';
+import { DEMO_CREDENTIALS, type Store, type User } from '@meo/shared';
 import { db } from '../db/database.ts';
 import {
   getUserLockoutRemainingSec,
@@ -121,22 +121,44 @@ export function PinSignInScreen({
           </div>
         )}
 
+        {/* Demo PIN Quick Reference Banner (visible immediately above fold) */}
+        <div
+          className="wash-pill wash-peach tabular-nums"
+          style={{
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            padding: '8px 12px',
+            fontSize: '0.76rem',
+            lineHeight: 1.4,
+            width: '100%',
+          }}
+        >
+          <KeyRound size={14} />
+          <span>{t.auth.demoHint}</span>
+        </div>
+
         {/* Staff Chips */}
         <div className="staff-chips" role="group" aria-label={t.auth.title}>
           {users
             .filter((u) => u.active)
-            .map((user) => (
-              <button
-                key={user.id}
-                type="button"
-                className="staff-chip"
-                aria-pressed={selectedUserId === user.id}
-                onClick={() => handleSelectUser(user.id)}
-              >
-                <span>{user.display_name}</span>
-                <span style={{ fontSize: '0.7rem', opacity: 0.78 }}>{t.roles[user.role]}</span>
-              </button>
-            ))}
+            .map((user) => {
+              const demoPin = DEMO_CREDENTIALS.find((c) => c.role === user.role)?.demoPin;
+              return (
+                <button
+                  key={user.id}
+                  type="button"
+                  className="staff-chip"
+                  aria-pressed={selectedUserId === user.id}
+                  onClick={() => handleSelectUser(user.id)}
+                >
+                  <span>{user.display_name}</span>
+                  <span className="tabular-nums" style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+                    {t.roles[user.role]}
+                    {demoPin ? ` · PIN ${demoPin}` : ''}
+                  </span>
+                </button>
+              );
+            })}
         </div>
 
         {/* PIN Dots */}
@@ -205,22 +227,6 @@ export function PinSignInScreen({
             <Delete size={22} />
           </button>
         </div>
-
-        {store.is_demo && (
-          <p
-            style={{
-              margin: 0,
-              fontSize: '0.75rem',
-              color: 'var(--ink-muted)',
-              background: 'var(--paper-canvas)',
-              padding: '8px 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--paper-border)',
-            }}
-          >
-            {t.auth.demoHint}
-          </p>
-        )}
 
         {/* Language Toggle */}
         <div className="lang-switch" role="group" aria-label="Language">
